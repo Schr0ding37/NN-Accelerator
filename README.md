@@ -1,4 +1,3 @@
-```markdown
 # Quantized Neural Network Acceleration on RV64IMC
 
 ## Overview
@@ -399,4 +398,3 @@ Further work includes completing and validating the B0, B1, X1, and X2 implement
 ## License
 
 See the license terms of this repository and its external dependencies.
-```

@@ -135,12 +135,19 @@ WALLY_OBJS := \
 
 XQMAC8_TEST_DIR := $(ROOT)/build/tests/xqmac8
 
-XQMAC8_TEST_ELF := $(XQMAC8_TEST_DIR)/xqmac8_test.elf
+XQMAC8_SPIKE_DIR := $(XQMAC8_TEST_DIR)/spike
+XQMAC8_WALLY_DIR := $(XQMAC8_TEST_DIR)/wally
 
-XQMAC8_TEST_OBJS := \
-	$(XQMAC8_TEST_DIR)/start.o \
-	$(XQMAC8_TEST_DIR)/xqmac8_test.o
+XQMAC8_SPIKE_ELF := $(XQMAC8_SPIKE_DIR)/xqmac8_test.elf
+XQMAC8_WALLY_ELF := $(XQMAC8_WALLY_DIR)/xqmac8_test.elf
 
+XQMAC8_SPIKE_OBJS := \
+	$(XQMAC8_SPIKE_DIR)/start.o \
+	$(XQMAC8_SPIKE_DIR)/xqmac8_test.o
+
+XQMAC8_WALLY_OBJS := \
+	$(XQMAC8_WALLY_DIR)/start.o \
+	$(XQMAC8_WALLY_DIR)/xqmac8_test.o
 
 # ============================================================
 # Default targets
@@ -286,27 +293,52 @@ $(SPIKE_ELF): $(SPIKE_OBJS) $(TFLM_LIB) common/link.ld
 
 .PHONY: xqmac8-test
 
-xqmac8-test: $(XQMAC8_TEST_ELF)
+xqmac8-test: $(XQMAC8_SPIKE_ELF)
 
 
-$(XQMAC8_TEST_DIR)/start.o: common/start.S
-	@mkdir -p $(XQMAC8_TEST_DIR)
+$(XQMAC8_SPIKE_DIR)/start.o: common/start.S
+	@mkdir -p $(XQMAC8_SPIKE_DIR)
 	$(CXX) $(SPIKE_FLAGS) -c -x assembler-with-cpp $< -o $@
 
 
-$(XQMAC8_TEST_DIR)/xqmac8_test.o: tests/xqmac8/xqmac8_test.cc
-	@mkdir -p $(XQMAC8_TEST_DIR)
+$(XQMAC8_SPIKE_DIR)/xqmac8_test.o: tests/xqmac8/xqmac8_test.cc
+	@mkdir -p $(XQMAC8_SPIKE_DIR)
 	$(CXX) $(SPIKE_FLAGS) -c $< -o $@
 
 
-$(XQMAC8_TEST_ELF): $(XQMAC8_TEST_OBJS) common/link.ld
+$(XQMAC8_SPIKE_ELF): $(XQMAC8_SPIKE_OBJS) common/link.ld
 	$(CXX) $(SPIKE_FLAGS) \
-		$(XQMAC8_TEST_OBJS) \
+		$(XQMAC8_SPIKE_OBJS) \
 		$(LDFLAGS) \
 		-o $@
 
-	$(OBJDUMP) -d -S $@ > $(XQMAC8_TEST_DIR)/xqmac8_test.objdump
-	$(READELF) -a $@ > $(XQMAC8_TEST_DIR)/xqmac8_test.readelf
+	$(OBJDUMP) -d -S $@ > $(XQMAC8_SPIKE_DIR)/xqmac8_test.objdump
+	$(READELF) -a $@ > $(XQMAC8_SPIKE_DIR)/xqmac8_test.readelf
+
+# ============================================================
+# Xqmac8 Wally test compilation
+# ============================================================
+
+.PHONY: xqmac8-wally-test
+
+xqmac8-wally-test: $(XQMAC8_WALLY_ELF)
+
+$(XQMAC8_WALLY_DIR)/start.o: common/start.S
+	@mkdir -p $(XQMAC8_WALLY_DIR)
+	$(CXX) $(WALLY_FLAGS) -c -x assembler-with-cpp $< -o $@
+
+$(XQMAC8_WALLY_DIR)/xqmac8_test.o: tests/xqmac8/xqmac8_test.cc
+	@mkdir -p $(XQMAC8_WALLY_DIR)
+	$(CXX) $(WALLY_FLAGS) -c $< -o $@
+
+$(XQMAC8_WALLY_ELF): $(XQMAC8_WALLY_OBJS) common/link.ld
+	$(CXX) $(WALLY_FLAGS) \
+		$(XQMAC8_WALLY_OBJS) \
+		$(LDFLAGS) \
+		-o $@
+
+	$(OBJDUMP) -d -S $@ > $(XQMAC8_WALLY_DIR)/xqmac8_test.objdump
+	$(READELF) -a $@ > $(XQMAC8_WALLY_DIR)/xqmac8_test.readelf
 
 # ============================================================
 # Wally compilation
@@ -443,14 +475,23 @@ regression-spike:
 
 .PHONY: run-xqmac8-test
 
-run-xqmac8-test: $(XQMAC8_TEST_ELF)
+run-xqmac8-test: $(XQMAC8_SPIKE_ELF)
 	@set -e; \
 	echo "Running Xqmac8 regression test..."; \
-	$(SPIKE) --isa=rv64imc $(XQMAC8_TEST_ELF); \
+	$(SPIKE) --isa=rv64imc $(XQMAC8_SPIKE_ELF); \
 	echo "========================================"; \
 	echo "XQMAC8 TEST: PASS"; \
 	echo "========================================"
 	
+# ============================================================
+# Xqmac8 Wally test execution
+# ============================================================
+
+.PHONY: run-xqmac8-wally-test
+
+run-xqmac8-wally-test: $(XQMAC8_WALLY_ELF)
+	$(WSIM) --sim verilator rv64imc --elf $(XQMAC8_WALLY_ELF)
+
 
 # ============================================================
 # Wally execution
