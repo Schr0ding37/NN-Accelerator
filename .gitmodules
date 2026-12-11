@@ -1,0 +1,6 @@
+[submodule "third_party/tflite-micro"]
+	path = third_party/tflite-micro
+	url = https://github.com/Schr0ding37/tflite-micro.git
+[submodule "third_party/cvw"]
+	path = third_party/cvw
+	url = https://github.com/Schr0ding37/cvw.git
