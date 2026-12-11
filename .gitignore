@@ -1,0 +1,29 @@
+# Generated model header
+/common/model_data.h
+
+# Build outputs
+/build/
+/obj_dir/
+
+# RISC-V binaries and intermediate files
+*.elf
+*.o
+*.a
+*.memfile
+*.objdump
+*.objdump.addr
+*.objdump.lab
+
+# Simulation outputs
+*.vcd
+*.fst
+
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Editor and OS
+*~
+*.swp
+.DS_Store
