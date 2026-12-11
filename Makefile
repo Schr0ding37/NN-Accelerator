@@ -18,7 +18,7 @@ ifeq ($(filter $(VARIANT),$(VALID_VARIANTS)),)
 $(error Invalid VARIANT '$(VARIANT)'. Choose B0, B1, X1, or X2)
 endif
 
-ROOT := $(CURDIR)
+ROOT := $(abspath $(dir $(lastword $(MAKEFILE_LIST))))
 
 COMMON_DIR := $(ROOT)/common
 VARIANT_DIR := $(ROOT)/variants/$(VARIANT)
@@ -41,10 +41,12 @@ READELF := $(RISCV_PREFIX)readelf
 
 SPIKE ?= $(HOME)/riscv/riscv-isa-sim/build/spike
 
-WSIM ?= $(HOME)/Desktop/EEproject/workspace/cvw/bin/wsim
+WSIM ?= $(ROOT)/third_party/cvw/bin/wsim
 
 PYTHON ?= python3
 JOBS ?= 16
+
+SPIKE_ANALYZER := $(ROOT)/scripts/compare_versions.py
 
 # ------------------------------------------------------------
 # TFLM
@@ -127,6 +129,19 @@ WALLY_OBJS := \
 	$(WALLY_DIR)/start.o \
 	$(WALLY_DIR)/inference.o
 
+# ------------------------------------------------------------
+# Xqmac8 standalone test
+# ------------------------------------------------------------
+
+XQMAC8_TEST_DIR := $(ROOT)/build/tests/xqmac8
+
+XQMAC8_TEST_ELF := $(XQMAC8_TEST_DIR)/xqmac8_test.elf
+
+XQMAC8_TEST_OBJS := \
+	$(XQMAC8_TEST_DIR)/start.o \
+	$(XQMAC8_TEST_DIR)/xqmac8_test.o
+
+
 # ============================================================
 # Default targets
 # ============================================================
@@ -149,6 +164,9 @@ help:
 	@echo "Other:"
 	@echo "  make model"
 	@echo "  make clean"
+	@echo "  make VARIANT=B0 summarize-spike"
+	@echo "  make compare-spike A=B0 B=X1"
+	@echo "  make regression-spike A=B0 B=X1"
 
 .PHONY: all spike wally
 all: spike wally
@@ -263,6 +281,34 @@ $(SPIKE_ELF): $(SPIKE_OBJS) $(TFLM_LIB) common/link.ld
 	$(READELF) -a $@ > $(SPIKE_DIR)/resnet18_inference.readelf
 
 # ============================================================
+# Xqmac8 standalone test compilation
+# ============================================================
+
+.PHONY: xqmac8-test
+
+xqmac8-test: $(XQMAC8_TEST_ELF)
+
+
+$(XQMAC8_TEST_DIR)/start.o: common/start.S
+	@mkdir -p $(XQMAC8_TEST_DIR)
+	$(CXX) $(SPIKE_FLAGS) -c -x assembler-with-cpp $< -o $@
+
+
+$(XQMAC8_TEST_DIR)/xqmac8_test.o: tests/xqmac8/xqmac8_test.cc
+	@mkdir -p $(XQMAC8_TEST_DIR)
+	$(CXX) $(SPIKE_FLAGS) -c $< -o $@
+
+
+$(XQMAC8_TEST_ELF): $(XQMAC8_TEST_OBJS) common/link.ld
+	$(CXX) $(SPIKE_FLAGS) \
+		$(XQMAC8_TEST_OBJS) \
+		$(LDFLAGS) \
+		-o $@
+
+	$(OBJDUMP) -d -S $@ > $(XQMAC8_TEST_DIR)/xqmac8_test.objdump
+	$(READELF) -a $@ > $(XQMAC8_TEST_DIR)/xqmac8_test.readelf
+
+# ============================================================
 # Wally compilation
 # ============================================================
 
@@ -300,6 +346,111 @@ run-spike: $(SPIKE_ELF)
 		-g \
 		$(SPIKE_ELF) 2>&1 | \
 		tee $(RESULT_DIR)/spike_histogram.txt
+
+# ============================================================
+# Spike analysis and inference regression
+# ============================================================
+
+.PHONY: summarize-spike compare-spike regression-spike
+
+# ------------------------------------------------------------
+# Single-version summary
+# ------------------------------------------------------------
+
+summarize-spike:
+	@test -f "$(RESULT_DIR)/spike_histogram.txt" || \
+		(echo "Missing Spike histogram: $(RESULT_DIR)/spike_histogram.txt"; exit 1)
+
+	@test -f "$(RESULT_DIR)/debug_mailbox.txt" || \
+		(echo "Missing debug mailbox: $(RESULT_DIR)/debug_mailbox.txt"; exit 1)
+
+	@test -f "$(SPIKE_DIR)/resnet18_inference.objdump" || \
+		(echo "Missing disassembly: $(SPIKE_DIR)/resnet18_inference.objdump"; exit 1)
+
+	$(PYTHON) $(SPIKE_ANALYZER) summary \
+		--name $(VARIANT) \
+		--hist $(RESULT_DIR)/spike_histogram.txt \
+		--dis $(SPIKE_DIR)/resnet18_inference.objdump \
+		--mailbox $(RESULT_DIR)/debug_mailbox.txt \
+		--summary $(RESULT_DIR)/spike_summary.txt
+
+
+# ------------------------------------------------------------
+# Compare two existing Spike results
+# ------------------------------------------------------------
+
+compare-spike:
+	@test -n "$(A)" || \
+		(echo "Usage: make compare-spike A=B0 B=X1"; exit 1)
+
+	@test -n "$(B)" || \
+		(echo "Usage: make compare-spike A=B0 B=X1"; exit 1)
+
+	@test -d "$(ROOT)/results/$(A)" || \
+		(echo "Missing results directory for $(A)"; exit 1)
+
+	@test -d "$(ROOT)/results/$(B)" || \
+		(echo "Missing results directory for $(B)"; exit 1)
+
+	$(PYTHON) $(SPIKE_ANALYZER) compare \
+		--a-name $(A) \
+		--a-hist $(ROOT)/results/$(A)/spike_histogram.txt \
+		--a-dis $(ROOT)/build/$(A)/spike/resnet18_inference.objdump \
+		--a-mailbox $(ROOT)/results/$(A)/debug_mailbox.txt \
+		--b-name $(B) \
+		--b-hist $(ROOT)/results/$(B)/spike_histogram.txt \
+		--b-dis $(ROOT)/build/$(B)/spike/resnet18_inference.objdump \
+		--b-mailbox $(ROOT)/results/$(B)/debug_mailbox.txt \
+		--comparison $(ROOT)/results/$(A)_vs_$(B)_comparison.txt
+
+
+# ------------------------------------------------------------
+# Run two versions and compare their inference outputs
+# ------------------------------------------------------------
+
+regression-spike:
+	@test -n "$(A)" || \
+		(echo "Usage: make regression-spike A=B0 B=X1"; exit 1)
+
+	@test -n "$(B)" || \
+		(echo "Usage: make regression-spike A=B0 B=X1"; exit 1)
+
+	@set -e; \
+	echo; \
+	echo "============================================================"; \
+	echo "SPIKE INFERENCE REGRESSION"; \
+	echo "Baseline : $(A)"; \
+	echo "Candidate: $(B)"; \
+	echo "============================================================"; \
+	echo; \
+	echo "========== Running $(A) =========="; \
+	$(MAKE) VARIANT=$(A) run-spike; \
+	echo; \
+	echo "========== Running $(B) =========="; \
+	$(MAKE) VARIANT=$(B) run-spike; \
+	echo; \
+	echo "========== Comparing $(A) vs $(B) =========="; \
+	$(MAKE) compare-spike A=$(A) B=$(B); \
+	echo; \
+	echo "============================================================"; \
+	echo "SPIKE INFERENCE REGRESSION: PASS"; \
+	echo "============================================================"
+
+
+# ============================================================
+# Xqmac8 standalone test execution
+# ============================================================
+
+.PHONY: run-xqmac8-test
+
+run-xqmac8-test: $(XQMAC8_TEST_ELF)
+	@set -e; \
+	echo "Running Xqmac8 regression test..."; \
+	$(SPIKE) --isa=rv64imc $(XQMAC8_TEST_ELF); \
+	echo "========================================"; \
+	echo "XQMAC8 TEST: PASS"; \
+	echo "========================================"
+	
 
 # ============================================================
 # Wally execution

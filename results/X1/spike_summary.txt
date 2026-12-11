@@ -1,0 +1,157 @@
+===========================================================================
+X1 SPIKE SUMMARY
+===========================================================================
+
+[1] Overall Statistics
+---------------------------------------------------------------------------
+Dynamic instruction count : 28,748,150,002
+Unique PCs                : 9,226
+Declared histogram size   : 9,226
+Mapped execution count    : 28,748,149,996
+Unmapped execution count  : 6
+Mapped percentage        : 100.0000%
+
+[2] Top 50 PCs
+---------------------------------------------------------------------------
+Rank  PC                               Count    Percentage  Assembly
+----------------------------------------------------------------------------------------------------------------------------------
+1     0x00000000800075b4         196,640,768       0.6840%  lw a5,0(s8)
+2     0x00000000800075b8         196,640,768       0.6840%  bne a5,s1,8000799a <_ZN6tflite5micro21reference_integer_ops14ConvPerChannelERKNS0_10ConvParamsEPKiS6_RKNS0_12RuntimeShapeEPKaS9_SB_S9_S6_S9_Pa.isra.0+0x5a4>
+3     0x00000000800075bc         196,640,768       0.6840%  lw a5,4(s8)
+4     0x00000000800075c0         196,640,768       0.6840%  or a1,a5,s4
+5     0x00000000800075c4         196,640,768       0.6840%  beqz a1,800075ca <_ZN6tflite5micro21reference_integer_ops14ConvPerChannelERKNS0_10ConvParamsEPKiS6_RKNS0_12RuntimeShapeEPKaS9_SB_S9_S6_S9_Pa.isra.0+0x1d4>
+6     0x00000000800075c6         196,640,768       0.6840%  bge s4,a5,8000799a <_ZN6tflite5micro21reference_integer_ops14ConvPerChannelERKNS0_10ConvParamsEPKiS6_RKNS0_12RuntimeShapeEPKaS9_SB_S9_S6_S9_Pa.isra.0+0x5a4>
+7     0x00000000800075ca         196,640,768       0.6840%  lw a1,8(s8)
+8     0x00000000800075ce         196,640,768       0.6840%  or a5,a6,a1
+9     0x00000000800075d2         196,640,768       0.6840%  sext.w a5,a5
+10    0x00000000800075d4         196,640,768       0.6840%  beqz a5,800075da <_ZN6tflite5micro21reference_integer_ops14ConvPerChannelERKNS0_10ConvParamsEPKiS6_RKNS0_12RuntimeShapeEPKaS9_SB_S9_S6_S9_Pa.isra.0+0x1e4>
+11    0x00000000800075d6         196,640,768       0.6840%  bge a6,a1,8000799a <_ZN6tflite5micro21reference_integer_ops14ConvPerChannelERKNS0_10ConvParamsEPKiS6_RKNS0_12RuntimeShapeEPKaS9_SB_S9_S6_S9_Pa.isra.0+0x5a4>
+12    0x00000000800075da         196,640,768       0.6840%  lw s10,12(s8)
+13    0x00000000800075de         196,640,768       0.6840%  or a5,a3,s10
+14    0x00000000800075e2         196,640,768       0.6840%  sext.w a5,a5
+15    0x00000000800075e4         196,640,768       0.6840%  beqz a5,800075ea <_ZN6tflite5micro21reference_integer_ops14ConvPerChannelERKNS0_10ConvParamsEPKiS6_RKNS0_12RuntimeShapeEPKaS9_SB_S9_S6_S9_Pa.isra.0+0x1f4>
+16    0x00000000800075e6         196,640,768       0.6840%  bge a3,s10,8000799a <_ZN6tflite5micro21reference_integer_ops14ConvPerChannelERKNS0_10ConvParamsEPKiS6_RKNS0_12RuntimeShapeEPKaS9_SB_S9_S6_S9_Pa.isra.0+0x5a4>
+17    0x00000000800075ea         196,640,768       0.6840%  lw s2,16(s8)
+18    0x00000000800075ee         196,640,768       0.6840%  or a5,t3,s2
+19    0x00000000800075f2         196,640,768       0.6840%  beqz a5,800075fc <_ZN6tflite5micro21reference_integer_ops14ConvPerChannelERKNS0_10ConvParamsEPKiS6_RKNS0_12RuntimeShapeEPKaS9_SB_S9_S6_S9_Pa.isra.0+0x206>
+20    0x00000000800075f4         196,640,768       0.6840%  bltz t3,8000799a <_ZN6tflite5micro21reference_integer_ops14ConvPerChannelERKNS0_10ConvParamsEPKiS6_RKNS0_12RuntimeShapeEPKaS9_SB_S9_S6_S9_Pa.isra.0+0x5a4>
+21    0x00000000800075f8         196,640,768       0.6840%  bge t3,s2,8000799a <_ZN6tflite5micro21reference_integer_ops14ConvPerChannelERKNS0_10ConvParamsEPKiS6_RKNS0_12RuntimeShapeEPKaS9_SB_S9_S6_S9_Pa.isra.0+0x5a4>
+22    0x00000000800075fc         196,640,768       0.6840%  lw a5,0(s9)
+23    0x0000000080007600         196,640,768       0.6840%  bne a5,s1,8000799a <_ZN6tflite5micro21reference_integer_ops14ConvPerChannelERKNS0_10ConvParamsEPKiS6_RKNS0_12RuntimeShapeEPKaS9_SB_S9_S6_S9_Pa.isra.0+0x5a4>
+24    0x0000000080007604         196,640,768       0.6840%  lw a5,4(s9)
+25    0x0000000080007608         196,640,768       0.6840%  or t4,s0,a5
+26    0x000000008000760c         196,640,768       0.6840%  beqz t4,80007614 <_ZN6tflite5micro21reference_integer_ops14ConvPerChannelERKNS0_10ConvParamsEPKiS6_RKNS0_12RuntimeShapeEPKaS9_SB_S9_S6_S9_Pa.isra.0+0x21e>
+27    0x0000000080007610         196,640,768       0.6840%  bge s0,a5,8000799a <_ZN6tflite5micro21reference_integer_ops14ConvPerChannelERKNS0_10ConvParamsEPKiS6_RKNS0_12RuntimeShapeEPKaS9_SB_S9_S6_S9_Pa.isra.0+0x5a4>
+28    0x0000000080007614         196,640,768       0.6840%  lw a5,8(s9)
+29    0x0000000080007618         196,640,768       0.6840%  or t4,a7,a5
+30    0x000000008000761c         196,640,768       0.6840%  beqz t4,80007624 <_ZN6tflite5micro21reference_integer_ops14ConvPerChannelERKNS0_10ConvParamsEPKiS6_RKNS0_12RuntimeShapeEPKaS9_SB_S9_S6_S9_Pa.isra.0+0x22e>
+31    0x0000000080007620         196,640,768       0.6840%  bge a7,a5,8000799a <_ZN6tflite5micro21reference_integer_ops14ConvPerChannelERKNS0_10ConvParamsEPKiS6_RKNS0_12RuntimeShapeEPKaS9_SB_S9_S6_S9_Pa.isra.0+0x5a4>
+32    0x0000000080007624         196,640,768       0.6840%  lw t6,12(s9)
+33    0x0000000080007628         196,640,768       0.6840%  or t4,a2,t6
+34    0x000000008000762c         196,640,768       0.6840%  beqz t4,80007634 <_ZN6tflite5micro21reference_integer_ops14ConvPerChannelERKNS0_10ConvParamsEPKiS6_RKNS0_12RuntimeShapeEPKaS9_SB_S9_S6_S9_Pa.isra.0+0x23e>
+35    0x0000000080007630         196,640,768       0.6840%  bge a2,t6,8000799a <_ZN6tflite5micro21reference_integer_ops14ConvPerChannelERKNS0_10ConvParamsEPKiS6_RKNS0_12RuntimeShapeEPKaS9_SB_S9_S6_S9_Pa.isra.0+0x5a4>
+36    0x0000000080007634         196,640,768       0.6840%  lw t4,16(s9)
+37    0x0000000080007638         196,640,768       0.6840%  or s11,t1,t4
+38    0x000000008000763c         196,640,768       0.6840%  beqz s11,80007644 <_ZN6tflite5micro21reference_integer_ops14ConvPerChannelERKNS0_10ConvParamsEPKiS6_RKNS0_12RuntimeShapeEPKaS9_SB_S9_S6_S9_Pa.isra.0+0x24e>
+39    0x0000000080007640         196,640,768       0.6840%  bge t1,t4,8000799a <_ZN6tflite5micro21reference_integer_ops14ConvPerChannelERKNS0_10ConvParamsEPKiS6_RKNS0_12RuntimeShapeEPKaS9_SB_S9_S6_S9_Pa.isra.0+0x5a4>
+40    0x0000000080007644         196,640,768       0.6840%  mulw a1,a1,s4
+41    0x0000000080007648         196,640,768       0.6840%  addw a1,a1,a6
+42    0x000000008000764c         196,640,768       0.6840%  mulw a1,a1,s10
+43    0x0000000080007650         196,640,768       0.6840%  addw a1,a1,a3
+44    0x0000000080007652         196,640,768       0.6840%  mulw a1,a1,s2
+45    0x0000000080007656         196,640,768       0.6840%  addw a1,a1,t3
+46    0x000000008000765a         196,640,768       0.6840%  add a1,a1,s5
+47    0x000000008000765c         196,640,768       0.6840%  ld a1,0(a1)
+48    0x000000008000765e         196,640,768       0.6840%  mulw a5,s0,a5
+49    0x0000000080007662         196,640,768       0.6840%  addw a5,a5,a7
+50    0x0000000080007666         196,640,768       0.6840%  mulw a5,a5,t6
+
+[3] Dynamic Instruction Mix (Mapped PCs)
+---------------------------------------------------------------------------
+Mnemonic                 Dynamic Count     Percentage
+-------------------------------------------------------
+beqz                     4,021,264,275       13.9879%
+addw                     3,833,045,604       13.3332%
+lw                       3,027,481,852       10.5310%
+bge                      2,654,054,306        9.2321%
+or                       2,458,544,184        8.5520%
+mulw                     2,022,414,921        7.0349%
+addiw                    1,500,032,642        5.2178%
+andi                     1,377,479,361        4.7915%
+srli                     1,184,700,721        4.1210%
+zext.b                   1,179,850,669        4.1041%
+bne                        924,206,514        3.2148%
+ld                         740,579,789        2.5761%
+add                        648,056,273        2.2543%
+sext.w                     643,419,924        2.2381%
+bltz                       325,545,440        1.1324%
+sd                         270,141,846        0.9397%
+srliw                      264,768,582        0.9210%
+lb                         240,038,946        0.8350%
+slli                       204,376,826        0.7109%
+mul                        201,386,122        0.7005%
+bgez                       199,556,004        0.6942%
+xqmac8                     196,640,768        0.6840%
+li                         131,393,606        0.4571%
+mv                          93,344,480        0.3247%
+and                         72,881,046        0.2535%
+slt                         72,130,970        0.2509%
+not                         68,121,102        0.2370%
+j                           52,036,745        0.1810%
+addi                        17,502,255        0.0609%
+beq                         15,957,044        0.0555%
+seqz                        10,810,443        0.0376%
+lui                         10,263,099        0.0357%
+sub                          9,873,616        0.0343%
+bnez                         9,097,077        0.0316%
+sraiw                        8,964,032        0.0312%
+blez                         5,678,707        0.0198%
+sb                           4,979,336        0.0173%
+negw                         4,743,315        0.0165%
+sll                          4,742,649        0.0165%
+sraw                         4,742,632        0.0165%
+srai                         4,527,593        0.0157%
+slliw                        4,216,223        0.0147%
+sllw                         3,995,808        0.0139%
+jal                          2,779,062        0.0097%
+ret                          2,769,198        0.0096%
+div                          2,484,756        0.0086%
+divw                         2,484,264        0.0086%
+blt                          2,402,269        0.0084%
+bgtz                         2,257,964        0.0079%
+lbu                          1,809,749        0.0063%
+bltu                         1,338,063        0.0047%
+subw                         1,216,487        0.0042%
+lh                             401,528        0.0014%
+bgeu                           372,451        0.0013%
+lhu                             76,464        0.0003%
+sw                              51,935        0.0002%
+lwu                             38,501        0.0001%
+xor                             24,582        0.0001%
+snez                            17,998        0.0001%
+jr                              13,696        0.0000%
+auipc                            7,347        0.0000%
+srl                              5,844        0.0000%
+srlw                             5,824        0.0000%
+jalr                             1,785        0.0000%
+divu                               847        0.0000%
+nop                                846        0.0000%
+xori                               583        0.0000%
+neg                                332        0.0000%
+slti                               128        0.0000%
+sh                                 122        0.0000%
+remw                                20        0.0000%
+fence                                2        0.0000%
+csrw                                 2        0.0000%
+
+[Inference Output]
+---------------------------------------------------------------------------
+Mailbox magic       : 0x44424731
+Inference status    : 2
+Inference stage     : 8
+Error code          : 0
+Top-1 index         : 245
+Mailbox output count: 1000
+Parsed output count : 1000
+Output validation   : PASS
+

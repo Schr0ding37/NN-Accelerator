@@ -1,17 +1,23 @@
-
 #!/usr/bin/env python3
 
 import argparse
 import re
+import sys
+
 from pathlib import Path
 from collections import defaultdict
 
 
-# ==================================================
-# Constants and Regex
-# ==================================================
-
 EXPECTED_OUTPUT_ELEMENTS = 1000
+
+DEBUG_MAGIC = 0x44424731
+DEBUG_STATUS_PASS = 2
+DEBUG_STAGE_COMPLETE = 8
+
+CUSTOM_INSTRUCTIONS = [
+    ("xqmac8", 0x0000000B, 0x0600707F),
+    ("xrequant", 0x0200000B, 0x0600707F),
+]
 
 HISTOGRAM_RE = re.compile(
     r"^\s*(?:0x)?([0-9a-fA-F]+)\s+(\d+)\s*$"
@@ -21,8 +27,6 @@ HISTOGRAM_SIZE_RE = re.compile(
     r"PC Histogram size:\s*(\d+)"
 )
 
-# Supports compressed and normal RISC-V instructions.
-# Also supports objdump's ".insn" pseudo mnemonic.
 DISASM_RE = re.compile(
     r"^\s*([0-9a-fA-F]+):\s+"
     r"((?:(?:[0-9a-fA-F]{4}|[0-9a-fA-F]{8})\s+)+)"
@@ -30,14 +34,10 @@ DISASM_RE = re.compile(
     r"(.*)$"
 )
 
-OUTPUT_RE = re.compile(
-    r"^\s*OUTPUT_INT8\s+(\d+)\s+(-?\d+)\s*$"
-)
 
-
-# ==================================================
-# Parsing
-# ==================================================
+# ============================================================
+# Parsing: Spike histogram
+# ============================================================
 
 def parse_histogram(path):
     histogram = defaultdict(int)
@@ -78,7 +78,175 @@ def parse_histogram(path):
     return dict(histogram), declared_size
 
 
-def parse_disassembly(path, custom_name, custom_match, custom_mask):
+# ============================================================
+# Parsing: Debug mailbox
+# ============================================================
+
+def parse_mailbox(path):
+    fields = {}
+    output_parts = []
+    reading_output = False
+
+    known_fields = {
+        "magic",
+        "status",
+        "stage",
+        "error_code",
+        "top1",
+        "output_count",
+        "output",
+    }
+
+    with open(path, "r", errors="replace") as f:
+        for raw_line in f:
+            line = raw_line.strip()
+
+            if not line:
+                continue
+
+            # Parse mailbox key-value fields.
+            if "=" in line:
+                key, value = line.split("=", 1)
+                key = key.strip()
+
+                if key in known_fields:
+                    reading_output = (key == "output")
+
+                    if reading_output:
+                        output_parts.append(value.strip())
+                    else:
+                        fields[key] = value.strip()
+
+                    continue
+
+            # The output CSV is stored on the line after "output=".
+            if reading_output:
+                output_parts.append(line)
+
+    required = [
+        "magic",
+        "status",
+        "stage",
+        "error_code",
+        "top1",
+        "output_count",
+    ]
+
+    missing = [key for key in required if key not in fields]
+
+    if missing:
+        raise ValueError(
+            f"Missing mailbox fields in {path}: {missing}"
+        )
+
+    if not any(part.strip() for part in output_parts):
+        raise ValueError(
+            f"Mailbox output is empty in {path}"
+        )
+
+    magic = int(fields["magic"], 0)
+    status = int(fields["status"], 0)
+    stage = int(fields["stage"], 0)
+    error_code = int(fields["error_code"], 0)
+    top1 = int(fields["top1"], 0)
+    output_count = int(fields["output_count"], 0)
+
+    output_text = ",".join(
+        part for part in output_parts if part.strip()
+    )
+
+    # Reject malformed CSV elements instead of silently ignoring them.
+    tokens = output_text.split(",")
+
+    scores = []
+
+    for index, token in enumerate(tokens):
+        token = token.strip()
+
+        if not token:
+            raise ValueError(
+                f"Empty output element at position {index} in {path}"
+            )
+
+        try:
+            scores.append(int(token, 10))
+        except ValueError as exc:
+            raise ValueError(
+                f"Invalid output value at position {index}: "
+                f"{token!r} in {path}"
+            ) from exc
+
+    return {
+        "magic": magic,
+        "status": status,
+        "stage": stage,
+        "error_code": error_code,
+        "top1": top1,
+        "output_count": output_count,
+        "scores": scores,
+    }
+
+
+def validate_mailbox(mailbox, expected_elements):
+    errors = []
+
+    if mailbox["magic"] != DEBUG_MAGIC:
+        errors.append("Invalid debug mailbox magic")
+
+    if mailbox["status"] != DEBUG_STATUS_PASS:
+        errors.append(
+            f"Inference status is {mailbox['status']}, expected PASS"
+        )
+
+    if mailbox["stage"] != DEBUG_STAGE_COMPLETE:
+        errors.append(
+            f"Inference stage is {mailbox['stage']}, expected COMPLETE"
+        )
+
+    if mailbox["error_code"] != 0:
+        errors.append(
+            f"Inference error_code is {mailbox['error_code']}"
+        )
+
+    if mailbox["output_count"] != expected_elements:
+        errors.append(
+            f"Mailbox output_count is {mailbox['output_count']}, "
+            f"expected {expected_elements}"
+        )
+
+    if len(mailbox["scores"]) != expected_elements:
+        errors.append(
+            f"Parsed output contains {len(mailbox['scores'])} elements, "
+            f"expected {expected_elements}"
+        )
+
+    for index, value in enumerate(mailbox["scores"]):
+        if value < -128 or value > 127:
+            errors.append(
+                f"Output[{index}]={value} is outside INT8 range"
+            )
+            break
+
+    if len(mailbox["scores"]) == expected_elements:
+        actual_top1 = max(
+            range(expected_elements),
+            key=lambda i: mailbox["scores"][i]
+        )
+
+        if actual_top1 != mailbox["top1"]:
+            errors.append(
+                f"Mailbox top1={mailbox['top1']}, "
+                f"but output tensor top1={actual_top1}"
+            )
+
+    return errors
+
+
+# ============================================================
+# Parsing: Disassembly
+# ============================================================
+
+def parse_disassembly(path):
     instructions = {}
 
     with open(path, "r", errors="replace") as f:
@@ -95,67 +263,43 @@ def parse_disassembly(path, custom_name, custom_match, custom_mask):
 
             assembly = f"{mnemonic} {operands}".strip()
 
-            # Decode a custom instruction from its 32-bit encoding.
-            # objdump may display it as ".insn" instead of its real name.
-            if custom_name:
-                for word in machine_words:
-                    if len(word) == 8:
-                        encoding = int(word, 16)
+            # Recognize custom R4 instructions by encoding.
+            for word in machine_words:
+                if len(word) != 8:
+                    continue
 
-                        if (encoding & custom_mask) == custom_match:
-                            mnemonic = custom_name
-                            assembly = (
-                                f"{custom_name} "
-                                f"(encoding=0x{encoding:08x})"
-                            )
-                            break
+                encoding = int(word, 16)
+
+                for custom_name, custom_match, custom_mask in CUSTOM_INSTRUCTIONS:
+                    if (encoding & custom_mask) == custom_match:
+                        mnemonic = custom_name
+                        assembly = (
+                            f"{custom_name} "
+                            f"(encoding=0x{encoding:08x})"
+                        )
+                        break
 
             instructions[pc] = (mnemonic, assembly)
 
     return instructions
 
 
-def parse_output_scores(path):
-    scores = {}
-    duplicate_indices = []
-    found_histogram_marker = False
-
-    with open(path, "r", errors="replace") as f:
-        for line in f:
-            if "PC Histogram size:" in line:
-                found_histogram_marker = True
-                break
-
-            match = OUTPUT_RE.match(line)
-
-            if not match:
-                continue
-
-            index = int(match.group(1))
-            value = int(match.group(2))
-
-            if index in scores:
-                duplicate_indices.append(index)
-
-            scores[index] = value
-
-    return scores, duplicate_indices
-
-
-# ==================================================
+# ============================================================
 # Analysis
-# ==================================================
+# ============================================================
 
 def analyze(histogram, disassembly, declared_size):
     total = sum(histogram.values())
 
     mapped_count = 0
     unmapped_count = 0
+
     mnemonic_counts = defaultdict(int)
 
     for pc, count in histogram.items():
         if pc in disassembly:
             mnemonic, _ = disassembly[pc]
+
             mapped_count += count
             mnemonic_counts[mnemonic] += count
         else:
@@ -181,30 +325,6 @@ def analyze(histogram, disassembly, declared_size):
     }
 
 
-def analyze_output_scores(scores, duplicate_indices, expected_elements):
-    expected_indices = set(range(expected_elements))
-    actual_indices = set(scores.keys())
-
-    missing_indices = sorted(expected_indices - actual_indices)
-    unexpected_indices = sorted(actual_indices - expected_indices)
-
-    return {
-        "count": len(scores),
-        "missing_indices": missing_indices,
-        "unexpected_indices": unexpected_indices,
-        "duplicate_indices": sorted(set(duplicate_indices)),
-        "complete": (
-            not missing_indices
-            and not unexpected_indices
-            and not duplicate_indices
-        ),
-    }
-
-
-# ==================================================
-# Formatting
-# ==================================================
-
 def percentage_change(a, b):
     if a == 0:
         return "N/A"
@@ -212,86 +332,108 @@ def percentage_change(a, b):
     return f"{(b - a) / a * 100:+.4f}%"
 
 
-def write_output_status(f, scores, info, expected_elements):
-    f.write("[Output Tensor]\n")
-    f.write("-" * 75 + "\n")
+def load_variant(hist_path, dis_path, mailbox_path):
+    histogram, declared_size = parse_histogram(hist_path)
+    disassembly = parse_disassembly(dis_path)
+    mailbox = parse_mailbox(mailbox_path)
 
-    f.write(f"Parsed output elements   : {info['count']}\n")
-    f.write(f"Expected output elements : {expected_elements}\n")
-    f.write(
-        f"Output complete          : "
-        f"{'YES' if info['complete'] else 'NO'}\n"
+    result = analyze(
+        histogram,
+        disassembly,
+        declared_size
     )
 
-    if info["missing_indices"]:
-        f.write(f"Missing indices          : {info['missing_indices']}\n")
+    mailbox_errors = validate_mailbox(
+        mailbox,
+        EXPECTED_OUTPUT_ELEMENTS
+    )
 
-    if info["unexpected_indices"]:
-        f.write(
-            f"Unexpected indices       : "
-            f"{info['unexpected_indices']}\n"
-        )
+    return result, mailbox, mailbox_errors
 
-    if info["duplicate_indices"]:
-        f.write(
-            f"Duplicate indices        : "
-            f"{info['duplicate_indices']}\n"
-        )
 
-    if info["complete"]:
-        top1_index = max(scores, key=scores.get)
-        f.write(f"Top-1 index               : {top1_index}\n")
-        f.write(
-            f"Top-1 quantized score     : "
-            f"{scores[top1_index]}\n"
-        )
+# ============================================================
+# Summary formatting
+# ============================================================
+
+def write_mailbox_summary(f, mailbox, errors):
+    f.write("[Inference Output]\n")
+    f.write("-" * 75 + "\n")
+
+    f.write(f"Mailbox magic       : 0x{mailbox['magic']:08x}\n")
+    f.write(f"Inference status    : {mailbox['status']}\n")
+    f.write(f"Inference stage     : {mailbox['stage']}\n")
+    f.write(f"Error code          : {mailbox['error_code']}\n")
+    f.write(f"Top-1 index         : {mailbox['top1']}\n")
+    f.write(f"Mailbox output count: {mailbox['output_count']}\n")
+    f.write(f"Parsed output count : {len(mailbox['scores'])}\n")
+
+    f.write(
+        f"Output validation   : "
+        f"{'PASS' if not errors else 'FAIL'}\n"
+    )
+
+    if errors:
+        for error in errors:
+            f.write(f"  ERROR: {error}\n")
 
     f.write("\n")
 
 
-# ==================================================
-# Individual Summary
-# ==================================================
-
-def write_summary(result, scores, output_info,
-                  output_path, name, expected_elements):
+def write_summary(result, mailbox, mailbox_errors,
+                  output_path, name):
 
     output_path = Path(output_path)
     output_path.parent.mkdir(parents=True, exist_ok=True)
 
     with open(output_path, "w") as f:
         f.write("=" * 75 + "\n")
-        f.write(f"{name} INSTRUCTION HISTOGRAM SUMMARY\n")
+        f.write(f"{name} SPIKE SUMMARY\n")
         f.write("=" * 75 + "\n\n")
 
-        # Overall statistics
         f.write("[1] Overall Statistics\n")
         f.write("-" * 75 + "\n")
 
-        f.write(f"Dynamic instruction count : {result['total']:,}\n")
-        f.write(f"Unique PCs                : {result['unique_pcs']:,}\n")
+        f.write(
+            f"Dynamic instruction count : "
+            f"{result['total']:,}\n"
+        )
+
+        f.write(
+            f"Unique PCs                : "
+            f"{result['unique_pcs']:,}\n"
+        )
 
         declared = result["declared_size"]
+
         f.write(
             f"Declared histogram size   : "
             f"{declared:,}\n" if declared is not None
             else "Declared histogram size   : N/A\n"
         )
 
-        f.write(f"Mapped execution count    : {result['mapped_count']:,}\n")
-        f.write(f"Unmapped execution count  : {result['unmapped_count']:,}\n")
+        f.write(
+            f"Mapped execution count    : "
+            f"{result['mapped_count']:,}\n"
+        )
+
+        f.write(
+            f"Unmapped execution count  : "
+            f"{result['unmapped_count']:,}\n"
+        )
+
         f.write(
             f"Mapped percentage        : "
             f"{result['mapped_percentage']:.4f}%\n\n"
         )
 
-        # Top 50 PCs
         f.write("[2] Top 50 PCs\n")
         f.write("-" * 75 + "\n")
+
         f.write(
             f"{'Rank':<6}{'PC':<20}{'Count':>18}"
             f"{'Percentage':>14}  Assembly\n"
         )
+
         f.write("-" * 130 + "\n")
 
         for rank, (pc, count) in enumerate(result["top50"], 1):
@@ -311,13 +453,14 @@ def write_summary(result, scores, output_info,
                 f"  {assembly}\n"
             )
 
-        # Instruction mix
         f.write("\n[3] Dynamic Instruction Mix (Mapped PCs)\n")
         f.write("-" * 75 + "\n")
+
         f.write(
             f"{'Mnemonic':<18}{'Dynamic Count':>20}"
             f"{'Percentage':>15}\n"
         )
+
         f.write("-" * 55 + "\n")
 
         sorted_mix = sorted(
@@ -337,29 +480,33 @@ def write_summary(result, scores, output_info,
             )
 
         f.write("\n")
-        write_output_status(
-            f, scores, output_info, expected_elements
-        )
+        write_mailbox_summary(f, mailbox, mailbox_errors)
 
 
-# ==================================================
+# ============================================================
 # Comparison
-# ==================================================
+# ============================================================
 
-def write_comparison(a_name, b_name, a, b,
-                     scores_a, scores_b,
-                     info_a, info_b,
-                     output_path, expected_elements):
+def write_comparison(a_name, b_name,
+                     result_a, result_b,
+                     mailbox_a, mailbox_b,
+                     errors_a, errors_b,
+                     output_path):
 
     output_path = Path(output_path)
     output_path.parent.mkdir(parents=True, exist_ok=True)
 
+    scores_a = mailbox_a["scores"]
+    scores_b = mailbox_b["scores"]
+
+    valid_a = not errors_a
+    valid_b = not errors_b
+
     with open(output_path, "w") as f:
         f.write("=" * 85 + "\n")
-        f.write(f"{a_name} vs {b_name} COMPARISON\n")
+        f.write(f"{a_name} vs {b_name} SPIKE COMPARISON\n")
         f.write("=" * 85 + "\n\n")
 
-        # Overall statistics
         f.write("[1] Overall Statistics\n")
         f.write("-" * 85 + "\n")
 
@@ -374,11 +521,12 @@ def write_comparison(a_name, b_name, a, b,
             f"{'Metric':<32}{a_name:>20}"
             f"{b_name:>20}{'Change':>15}\n"
         )
+
         f.write("-" * 90 + "\n")
 
         for label, key in metrics:
-            va = a[key]
-            vb = b[key]
+            va = result_a[key]
+            vb = result_b[key]
 
             f.write(
                 f"{label:<32}{va:>20,}{vb:>20,}"
@@ -387,20 +535,21 @@ def write_comparison(a_name, b_name, a, b,
 
         f.write(
             f"\n{'Mapped percentage':<32}"
-            f"{a['mapped_percentage']:>19.4f}%"
-            f"{b['mapped_percentage']:>19.4f}%\n\n"
+            f"{result_a['mapped_percentage']:>19.4f}%"
+            f"{result_b['mapped_percentage']:>19.4f}%\n\n"
         )
 
-        # Instruction mix
         f.write("[2] Dynamic Instruction Mix Comparison\n")
         f.write("-" * 85 + "\n")
 
-        mix_a = a["mnemonic_counts"]
-        mix_b = b["mnemonic_counts"]
+        mix_a = result_a["mnemonic_counts"]
+        mix_b = result_b["mnemonic_counts"]
 
         all_mnemonics = sorted(
             set(mix_a) | set(mix_b),
-            key=lambda m: -(mix_a.get(m, 0) + mix_b.get(m, 0))
+            key=lambda m: -(
+                mix_a.get(m, 0) + mix_b.get(m, 0)
+            )
         )
 
         f.write(
@@ -409,14 +558,22 @@ def write_comparison(a_name, b_name, a, b,
             f"{a_name + ' %':>12}{b_name + ' %':>12}"
             f"{'Count Change':>16}\n"
         )
+
         f.write("-" * 95 + "\n")
 
         for mnemonic in all_mnemonics:
             ca = mix_a.get(mnemonic, 0)
             cb = mix_b.get(mnemonic, 0)
 
-            pa = ca / a["mapped_count"] * 100 if a["mapped_count"] else 0
-            pb = cb / b["mapped_count"] * 100 if b["mapped_count"] else 0
+            pa = (
+                ca / result_a["mapped_count"] * 100
+                if result_a["mapped_count"] else 0
+            )
+
+            pb = (
+                cb / result_b["mapped_count"] * 100
+                if result_b["mapped_count"] else 0
+            )
 
             f.write(
                 f"{mnemonic:<16}{ca:>18,}{cb:>18,}"
@@ -424,61 +581,35 @@ def write_comparison(a_name, b_name, a, b,
                 f"{percentage_change(ca, cb):>16}\n"
             )
 
-        # Top PCs
-        f.write("\n[3] Top 50 PCs (Independent Lists)\n")
-        f.write("-" * 85 + "\n")
-        f.write(
-            "Note: Different binaries may have different PC addresses. "
-            "PCs are not compared.\n\n"
-        )
-
-        for name, result in [(a_name, a), (b_name, b)]:
-            f.write(f"{name} Top 50 PCs\n")
-            f.write("-" * 75 + "\n")
-            f.write(
-                f"{'Rank':<6}{'PC':<20}{'Count':>18}"
-                f"{'Percentage':>14}  Assembly\n"
-            )
-            f.write("-" * 130 + "\n")
-
-            for rank, (pc, count) in enumerate(result["top50"], 1):
-                percentage = (
-                    count / result["total"] * 100
-                    if result["total"] else 0
-                )
-
-                if pc in result["disassembly"]:
-                    _, assembly = result["disassembly"][pc]
-                else:
-                    assembly = "<UNMAPPED>"
-
-                f.write(
-                    f"{rank:<6}0x{pc:016x}  "
-                    f"{count:>18,}{percentage:>13.4f}%"
-                    f"  {assembly}\n"
-                )
-
-            f.write("\n")
-
-        # Output tensor comparison
-        f.write("[4] INT8 Output Tensor Comparison\n")
+        f.write("\n[3] Inference Output Validation\n")
         f.write("-" * 85 + "\n")
 
-        f.write(f"{a_name} parsed elements : {info_a['count']}\n")
-        f.write(f"{b_name} parsed elements : {info_b['count']}\n")
         f.write(
-            f"{a_name} complete        : "
-            f"{'YES' if info_a['complete'] else 'NO'}\n"
-        )
-        f.write(
-            f"{b_name} complete        : "
-            f"{'YES' if info_b['complete'] else 'NO'}\n\n"
+            f"{a_name} validation: "
+            f"{'PASS' if valid_a else 'FAIL'}\n"
         )
 
-        if info_a["complete"] and info_b["complete"]:
+        f.write(
+            f"{b_name} validation: "
+            f"{'PASS' if valid_b else 'FAIL'}\n\n"
+        )
+
+        for name, errors in [
+            (a_name, errors_a),
+            (b_name, errors_b),
+        ]:
+            if errors:
+                f.write(f"{name} errors:\n")
+
+                for error in errors:
+                    f.write(f"  - {error}\n")
+
+                f.write("\n")
+
+        if valid_a and valid_b:
             differences = [
                 (i, scores_a[i], scores_b[i])
-                for i in range(expected_elements)
+                for i in range(EXPECTED_OUTPUT_ELEMENTS)
                 if scores_a[i] != scores_b[i]
             ]
 
@@ -486,18 +617,25 @@ def write_comparison(a_name, b_name, a, b,
                 f"Output tensors identical : "
                 f"{'YES' if not differences else 'NO'}\n"
             )
-            f.write(f"Different elements       : {len(differences)}\n")
+
+            f.write(
+                f"Different elements       : "
+                f"{len(differences)}\n"
+            )
+
             f.write(
                 f"Identical elements       : "
-                f"{expected_elements - len(differences)}\n"
+                f"{EXPECTED_OUTPUT_ELEMENTS - len(differences)}\n"
             )
 
             if differences:
                 f.write("\nDifferent output elements:\n")
+
                 f.write(
                     f"{'Index':<12}{a_name + ' Value':>18}"
                     f"{b_name + ' Value':>18}{'Delta':>15}\n"
                 )
+
                 f.write("-" * 63 + "\n")
 
                 for index, value_a, value_b in differences:
@@ -505,172 +643,189 @@ def write_comparison(a_name, b_name, a, b,
                         f"{index:<12}{value_a:>18}"
                         f"{value_b:>18}{value_b - value_a:>15}\n"
                     )
+
         else:
             f.write(
                 "Output tensors identical : "
-                "NOT CHECKED (incomplete or invalid output)\n"
+                "NOT CHECKED (invalid inference output)\n"
             )
 
 
-# ==================================================
-# Main
-# ==================================================
+# ============================================================
+# CLI
+# ============================================================
+
+def add_common_arguments(parser):
+    parser.add_argument("--name", required=True)
+    parser.add_argument("--hist", required=True)
+    parser.add_argument("--dis", required=True)
+    parser.add_argument("--mailbox", required=True)
+
 
 def main():
     parser = argparse.ArgumentParser(
-        description="Compare instruction histograms and outputs "
-                    "of any two versions."
+        description="Analyze and compare Spike inference results."
     )
 
-    parser.add_argument("--a-name", required=True)
-    parser.add_argument("--a-hist", required=True)
-    parser.add_argument("--a-dis", required=True)
-    parser.add_argument("--a-summary", required=True)
-
-    parser.add_argument("--b-name", required=True)
-    parser.add_argument("--b-hist", required=True)
-    parser.add_argument("--b-dis", required=True)
-    parser.add_argument("--b-summary", required=True)
-
-    parser.add_argument("--comparison", required=True)
-
-    parser.add_argument(
-        "--expected-elements",
-        type=int,
-        default=EXPECTED_OUTPUT_ELEMENTS
+    subparsers = parser.add_subparsers(
+        dest="command",
+        required=True
     )
 
-    parser.add_argument(
-        "--custom-name",
-        default="xqmac8",
-        help="Name used to identify a custom instruction in disassembly."
+    # Single-version summary
+    summary_parser = subparsers.add_parser(
+        "summary",
+        help="Generate summary for one Spike version."
     )
-    parser.add_argument(
-        "--custom-match",
-        type=lambda x: int(x, 0),
-        default=0x0000000B
+
+    add_common_arguments(summary_parser)
+
+    summary_parser.add_argument(
+        "--summary",
+        required=True
     )
-    parser.add_argument(
-        "--custom-mask",
-        type=lambda x: int(x, 0),
-        default=0xFE00707F
+
+    # Two-version comparison
+    compare_parser = subparsers.add_parser(
+        "compare",
+        help="Compare two existing Spike results."
     )
-    parser.add_argument(
-        "--no-custom-decode",
-        action="store_true",
-        help="Disable custom instruction encoding recognition."
+
+    compare_parser.add_argument("--a-name", required=True)
+    compare_parser.add_argument("--a-hist", required=True)
+    compare_parser.add_argument("--a-dis", required=True)
+    compare_parser.add_argument("--a-mailbox", required=True)
+
+    compare_parser.add_argument("--b-name", required=True)
+    compare_parser.add_argument("--b-hist", required=True)
+    compare_parser.add_argument("--b-dis", required=True)
+    compare_parser.add_argument("--b-mailbox", required=True)
+
+    compare_parser.add_argument(
+        "--comparison",
+        required=True
     )
 
     args = parser.parse_args()
 
-    custom_name = None if args.no_custom_decode else args.custom_name
+    try:
+        if args.command == "summary":
+            print(f"Analyzing {args.name}...")
 
-    # Analyze A
-    print(f"[1/4] Parsing {args.a_name}...")
+            result, mailbox, errors = load_variant(
+                args.hist,
+                args.dis,
+                args.mailbox
+            )
 
-    hist_a, size_a = parse_histogram(args.a_hist)
-    dis_a = parse_disassembly(
-        args.a_dis, custom_name,
-        args.custom_match, args.custom_mask
-    )
-    result_a = analyze(hist_a, dis_a, size_a)
+            write_summary(
+                result,
+                mailbox,
+                errors,
+                args.summary,
+                args.name
+            )
 
-    scores_a, duplicates_a = parse_output_scores(args.a_hist)
-    info_a = analyze_output_scores(
-        scores_a, duplicates_a, args.expected_elements
-    )
+            print(f"Dynamic instructions: {result['total']:,}")
+            print(f"Unique PCs: {result['unique_pcs']:,}")
+            print(
+                f"Mapped execution: "
+                f"{result['mapped_percentage']:.4f}%"
+            )
+            print(
+                f"Output validation: "
+                f"{'PASS' if not errors else 'FAIL'}"
+            )
+            print(f"Summary: {args.summary}")
 
-    write_summary(
-        result_a, scores_a, info_a,
-        args.a_summary, args.a_name, args.expected_elements
-    )
+            if errors:
+                for error in errors:
+                    print(f"ERROR: {error}")
 
-    # Analyze B
-    print(f"[2/4] Parsing {args.b_name}...")
+                return 1
 
-    hist_b, size_b = parse_histogram(args.b_hist)
-    dis_b = parse_disassembly(
-        args.b_dis, custom_name,
-        args.custom_match, args.custom_mask
-    )
-    result_b = analyze(hist_b, dis_b, size_b)
+            return 0
 
-    scores_b, duplicates_b = parse_output_scores(args.b_hist)
-    info_b = analyze_output_scores(
-        scores_b, duplicates_b, args.expected_elements
-    )
+        if args.command == "compare":
+            print(
+                f"Comparing {args.a_name} and {args.b_name}..."
+            )
 
-    write_summary(
-        result_b, scores_b, info_b,
-        args.b_summary, args.b_name, args.expected_elements
-    )
+            result_a, mailbox_a, errors_a = load_variant(
+                args.a_hist,
+                args.a_dis,
+                args.a_mailbox
+            )
 
-    # Compare
-    print(f"[3/4] Comparing {args.a_name} and {args.b_name}...")
+            result_b, mailbox_b, errors_b = load_variant(
+                args.b_hist,
+                args.b_dis,
+                args.b_mailbox
+            )
 
-    write_comparison(
-        args.a_name, args.b_name,
-        result_a, result_b,
-        scores_a, scores_b,
-        info_a, info_b,
-        args.comparison, args.expected_elements
-    )
+            write_comparison(
+                args.a_name,
+                args.b_name,
+                result_a,
+                result_b,
+                mailbox_a,
+                mailbox_b,
+                errors_a,
+                errors_b,
+                args.comparison
+            )
 
-    # Result
-    print("[4/4] Done!\n")
+            print(
+                f"{args.a_name} dynamic instructions: "
+                f"{result_a['total']:,}"
+            )
 
-    print(
-        f"{args.a_name} dynamic instructions: "
-        f"{result_a['total']:,}"
-    )
-    print(
-        f"{args.b_name} dynamic instructions: "
-        f"{result_b['total']:,}"
-    )
-    print(
-        "Dynamic instruction change: "
-        f"{percentage_change(result_a['total'], result_b['total'])}"
-    )
+            print(
+                f"{args.b_name} dynamic instructions: "
+                f"{result_b['total']:,}"
+            )
 
-    print(
-        f"{args.a_name} output elements: {info_a['count']}"
-    )
-    print(
-        f"{args.b_name} output elements: {info_b['count']}"
-    )
+            print(
+                "Dynamic instruction change: "
+                f"{percentage_change(result_a['total'], result_b['total'])}"
+            )
 
-    if info_a["complete"] and info_b["complete"]:
-        differences = sum(
-            scores_a[i] != scores_b[i]
-            for i in range(args.expected_elements)
-        )
-        print(f"Different output elements: {differences}")
-        print(
-            "Output tensors identical: "
-            f"{'YES' if differences == 0 else 'NO'}"
-        )
-    else:
-        print("Output tensors identical: NOT CHECKED")
+            if errors_a or errors_b:
+                print("Inference output validation: FAIL")
 
-    print("\nGenerated files:")
-    print(f"  {args.a_summary}")
-    print(f"  {args.b_summary}")
-    print(f"  {args.comparison}")
+                for error in errors_a + errors_b:
+                    print(f"ERROR: {error}")
+
+                print(f"Comparison: {args.comparison}")
+                return 1
+
+            scores_a = mailbox_a["scores"]
+            scores_b = mailbox_b["scores"]
+
+            differences = [
+                i for i in range(EXPECTED_OUTPUT_ELEMENTS)
+                if scores_a[i] != scores_b[i]
+            ]
+
+            print(
+                f"Different output elements: {len(differences)}"
+            )
+
+            print(
+                "Output tensors identical: "
+                f"{'YES' if not differences else 'NO'}"
+            )
+
+            print(f"Comparison: {args.comparison}")
+
+            return 0 if not differences else 1
+
+    except (OSError, ValueError) as error:
+        print(f"ERROR: {error}", file=sys.stderr)
+        return 1
+
+    return 1
 
 
 if __name__ == "__main__":
-    main()
-
-
-
-# python3 scripts/compare_versions.py \
-#     --a-name B1 \
-#     --a-hist results/resnet18_inference_B1_histogram.txt \
-#     --a-dis build/spike/resnet18_inference.elf.dis \
-#     --a-summary results/b1_summary.txt \
-#     --b-name B1 \
-#     --b-hist results/resnet18_inference_B1_histogram.txt \
-#     --b-dis build/spike/resnet18_inference.elf.dis \
-#     --b-summary results/b1_summary.txt \
-#     --comparison B1_vs_B1_comparison.txt
-
+    sys.exit(main())
