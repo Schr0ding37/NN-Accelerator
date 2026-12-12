@@ -9,6 +9,20 @@
 #include "op_resolver.h"
 #include "input_image.h"
 
+#include "profiling.h"
+
+extern "C" {
+__attribute__((section(".profile_mailbox"), aligned(16), used))
+volatile nn_profile::Mailbox __profile_mailbox = {
+    nn_profile::kMagic,
+    0,
+    nn_profile::kCapacity,
+    {}
+};
+}
+
+
+
 // ============================================================
 // Debug Mailbox
 // ============================================================

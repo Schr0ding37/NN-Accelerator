@@ -34,6 +34,12 @@ SECTIONS
         KEEP(*(.debug_mailbox))
     }
 
+    .profile_mailbox : ALIGN(16)
+    {
+        KEEP(*(.profile_mailbox))
+    }
+
+
     .data : ALIGN(16)
     {
         *(.data)

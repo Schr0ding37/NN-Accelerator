@@ -27,6 +27,9 @@ MODEL_DIR := $(ROOT)/model
 BUILD_DIR := $(ROOT)/build/$(VARIANT)
 RESULT_DIR := $(ROOT)/results/$(VARIANT)
 
+PROFILE_SUMMARY_CSV := $(RESULT_DIR)/profile_summary.csv
+PROFILE_INVOCATIONS_CSV := $(RESULT_DIR)/profile_invocations.csv
+
 MODEL_HEADER := $(COMMON_DIR)/model_data.h
 
 # ------------------------------------------------------------
@@ -45,6 +48,8 @@ WSIM ?= $(ROOT)/third_party/cvw/bin/wsim
 
 PYTHON ?= python3
 JOBS ?= 16
+
+VERILATOR ?= verilator
 
 SPIKE_ANALYZER := $(ROOT)/scripts/compare_versions.py
 
@@ -133,7 +138,11 @@ WALLY_OBJS := \
 # Xqmac8 standalone test
 # ------------------------------------------------------------
 
-XQMAC8_TEST_DIR := $(ROOT)/build/tests/xqmac8
+# ------------------------------------------------------------
+# Xqmac8 Processor Test
+# ------------------------------------------------------------
+
+XQMAC8_TEST_DIR := $(ROOT)/build/tests/processor/xqmac8
 
 XQMAC8_SPIKE_DIR := $(XQMAC8_TEST_DIR)/spike
 XQMAC8_WALLY_DIR := $(XQMAC8_TEST_DIR)/wally
@@ -174,6 +183,11 @@ help:
 	@echo "  make VARIANT=B0 summarize-spike"
 	@echo "  make compare-spike A=B0 B=X1"
 	@echo "  make regression-spike A=B0 B=X1"
+	@echo
+	@echo "RTL Unit Tests:"
+	@echo "  make rtl-test-xqmac8"
+	@echo "  make rtl-test-regfile"
+	@echo "  make rtl-test"
 
 .PHONY: all spike wally
 all: spike wally
@@ -301,7 +315,7 @@ $(XQMAC8_SPIKE_DIR)/start.o: common/start.S
 	$(CXX) $(SPIKE_FLAGS) -c -x assembler-with-cpp $< -o $@
 
 
-$(XQMAC8_SPIKE_DIR)/xqmac8_test.o: tests/xqmac8/xqmac8_test.cc
+$(XQMAC8_SPIKE_DIR)/xqmac8_test.o: tests/processor/xqmac8/xqmac8_test.cc
 	@mkdir -p $(XQMAC8_SPIKE_DIR)
 	$(CXX) $(SPIKE_FLAGS) -c $< -o $@
 
@@ -316,6 +330,163 @@ $(XQMAC8_SPIKE_ELF): $(XQMAC8_SPIKE_OBJS) common/link.ld
 	$(READELF) -a $@ > $(XQMAC8_SPIKE_DIR)/xqmac8_test.readelf
 
 # ============================================================
+# RTL Unit Tests
+# ============================================================
+
+RTL_TEST_DIR := $(ROOT)/build/tests/rtl
+
+VERILATOR_FLAGS := \
+	--binary \
+	--timing
+
+# ------------------------------------------------------------
+# Xqmac8 RTL Unit Test
+# ------------------------------------------------------------
+
+XQMAC8_RTL_DIR := $(RTL_TEST_DIR)/xqmac8
+
+XQMAC8_RTL_TB := tests/rtl/xqmac8/xqmac8_tb.sv
+XQMAC8_RTL_SRC := third_party/cvw/src/ieu/xqmac8.sv
+
+XQMAC8_RTL_BIN := $(XQMAC8_RTL_DIR)/Vxqmac8_tb
+
+.PHONY: rtl-test-xqmac8
+
+rtl-test-xqmac8: $(XQMAC8_RTL_BIN)
+	$(XQMAC8_RTL_BIN)
+
+$(XQMAC8_RTL_BIN): $(XQMAC8_RTL_SRC) $(XQMAC8_RTL_TB)
+	@mkdir -p $(XQMAC8_RTL_DIR)
+	$(VERILATOR) $(VERILATOR_FLAGS) \
+		--top-module xqmac8_tb \
+		--Mdir $(XQMAC8_RTL_DIR) \
+		$(XQMAC8_RTL_SRC) \
+		$(XQMAC8_RTL_TB)
+
+# ------------------------------------------------------------
+# Register File RTL Unit Test
+# ------------------------------------------------------------
+
+REGFILE_RTL_DIR := $(RTL_TEST_DIR)/regfile
+
+REGFILE_RTL_TB := tests/rtl/regfile/regfile_tb.sv
+REGFILE_RTL_SRC := third_party/cvw/src/ieu/regfile.sv
+REGFILE_CLOCKGATE_SRC := third_party/cvw/src/generic/clockgate.sv
+
+REGFILE_RTL_BIN := $(REGFILE_RTL_DIR)/Vregfile_tb
+
+.PHONY: rtl-test-regfile
+
+rtl-test-regfile: $(REGFILE_RTL_BIN)
+	$(REGFILE_RTL_BIN)
+
+$(REGFILE_RTL_BIN): \
+	$(REGFILE_RTL_SRC) \
+	$(REGFILE_CLOCKGATE_SRC) \
+	$(REGFILE_RTL_TB)
+
+	@mkdir -p $(REGFILE_RTL_DIR)
+
+	$(VERILATOR) $(VERILATOR_FLAGS) \
+		--top-module regfile_tb \
+		--Mdir $(REGFILE_RTL_DIR) \
+		$(REGFILE_CLOCKGATE_SRC) \
+		$(REGFILE_RTL_SRC) \
+		$(REGFILE_RTL_TB)
+
+# ------------------------------------------------------------
+# Controller RTL Unit Test
+# ------------------------------------------------------------
+
+CONTROLLER_RTL_DIR := $(RTL_TEST_DIR)/controller
+
+CVW_PACKAGE_SRC := third_party/cvw/src/cvw.sv
+CONTROLLER_RTL_SRC := third_party/cvw/src/ieu/controller.sv
+CONTROLLER_RTL_DEPS := \
+	third_party/cvw/src/generic/flop/flopenrc.sv \
+	third_party/cvw/src/generic/mux.sv
+
+CONTROLLER_RTL_TB := tests/rtl/controller/controller_tb.sv
+
+CONTROLLER_RTL_BIN := $(CONTROLLER_RTL_DIR)/Vcontroller_tb
+
+.PHONY: rtl-test-controller
+
+rtl-test-controller: $(CONTROLLER_RTL_BIN)
+	$(CONTROLLER_RTL_BIN)
+
+$(CONTROLLER_RTL_BIN): \
+	$(CVW_PACKAGE_SRC) \
+	$(CONTROLLER_RTL_SRC) \
+	$(CONTROLLER_RTL_DEPS) \
+	$(CONTROLLER_RTL_TB)
+	@mkdir -p $(CONTROLLER_RTL_DIR)
+	$(VERILATOR) $(VERILATOR_FLAGS) \
+		-Wno-PINMISSING \
+		-Wno-DECLFILENAME \
+		-Ithird_party/cvw/config/rv64imc \
+		-Ithird_party/cvw/config/shared \
+		--top-module controller_tb \
+		--Mdir $(CONTROLLER_RTL_DIR) \
+		$(CVW_PACKAGE_SRC) \
+		$(CONTROLLER_RTL_DEPS) \
+		$(CONTROLLER_RTL_SRC) \
+		$(CONTROLLER_RTL_TB)
+
+# ------------------------------------------------------------
+# Datapath RTL Unit Test
+# ------------------------------------------------------------
+
+DATAPATH_RTL_DIR := $(RTL_TEST_DIR)/datapath
+
+DATAPATH_RTL_TB := tests/rtl/datapath/datapath_tb.sv
+
+DATAPATH_RTL_DEPS := \
+	third_party/cvw/src/generic/clockgate.sv \
+	third_party/cvw/src/generic/flop/flopenrc.sv \
+	third_party/cvw/src/generic/mux.sv \
+	third_party/cvw/src/ieu/xqmac8.sv \
+	third_party/cvw/src/ieu/regfile.sv \
+	third_party/cvw/src/ieu/extend.sv \
+	third_party/cvw/src/ieu/comparator.sv \
+	third_party/cvw/src/ieu/shifter.sv \
+	$(wildcard third_party/cvw/src/ieu/bmu/*.sv) \
+	third_party/cvw/src/ieu/alu.sv \
+	third_party/cvw/src/ieu/datapath.sv
+
+DATAPATH_RTL_BIN := $(DATAPATH_RTL_DIR)/Vdatapath_tb
+
+.PHONY: rtl-test-datapath
+
+rtl-test-datapath: $(DATAPATH_RTL_BIN)
+	$(DATAPATH_RTL_BIN)
+
+$(DATAPATH_RTL_BIN): \
+	$(CVW_PACKAGE_SRC) \
+	$(DATAPATH_RTL_DEPS) \
+	$(DATAPATH_RTL_TB)
+	@mkdir -p $(DATAPATH_RTL_DIR)
+	$(VERILATOR) $(VERILATOR_FLAGS) \
+		--public-flat-rw \
+		-Wno-PINMISSING \
+		-Wno-DECLFILENAME \
+		-Ithird_party/cvw/config/rv64imc \
+		-Ithird_party/cvw/config/shared \
+		--top-module datapath_tb \
+		--Mdir $(DATAPATH_RTL_DIR) \
+		$(CVW_PACKAGE_SRC) \
+		$(DATAPATH_RTL_DEPS) \
+		$(DATAPATH_RTL_TB)
+
+# ------------------------------------------------------------
+# All RTL Unit Tests
+# ------------------------------------------------------------
+
+.PHONY: rtl-test
+
+rtl-test: rtl-test-xqmac8 rtl-test-regfile rtl-test-controller rtl-test-datapath
+
+# ============================================================
 # Xqmac8 Wally test compilation
 # ============================================================
 
@@ -327,7 +498,7 @@ $(XQMAC8_WALLY_DIR)/start.o: common/start.S
 	@mkdir -p $(XQMAC8_WALLY_DIR)
 	$(CXX) $(WALLY_FLAGS) -c -x assembler-with-cpp $< -o $@
 
-$(XQMAC8_WALLY_DIR)/xqmac8_test.o: tests/xqmac8/xqmac8_test.cc
+$(XQMAC8_WALLY_DIR)/xqmac8_test.o: tests/processor/xqmac8/xqmac8_test.cc
 	@mkdir -p $(XQMAC8_WALLY_DIR)
 	$(CXX) $(WALLY_FLAGS) -c $< -o $@
 
@@ -375,6 +546,7 @@ run-spike: $(SPIKE_ELF)
 	$(SPIKE) \
 		--isa=rv64imc \
 		--dump-debug-mailbox=$(RESULT_DIR)/debug_mailbox.txt \
+		--dump-profile-mailbox=$(RESULT_DIR)/profile_events.csv \
 		-g \
 		$(SPIKE_ELF) 2>&1 | \
 		tee $(RESULT_DIR)/spike_histogram.txt
@@ -503,8 +675,11 @@ run-wally: $(WALLY_ELF)
 	@mkdir -p $(RESULT_DIR)
 
 	set -o pipefail; \
-	$(WSIM) --sim verilator rv64imc --elf $(WALLY_ELF) 2>&1 | \
-		tee $(RESULT_DIR)/wally_simulation.txt
+	$(WSIM) --sim verilator rv64imc \
+		--elf $(WALLY_ELF) \
+		--args "+PROFILE_SUMMARY=$(PROFILE_SUMMARY_CSV) +PROFILE_INVOCATIONS=$(PROFILE_INVOCATIONS_CSV)" \
+		2>&1 | tee $(RESULT_DIR)/wally_simulation.txt
+
 
 # ============================================================
 # Build all variants
