@@ -27,10 +27,16 @@ MODEL_DIR := $(ROOT)/model
 BUILD_DIR := $(ROOT)/build/$(VARIANT)
 RESULT_DIR := $(ROOT)/results/$(VARIANT)
 
-PROFILE_SUMMARY_CSV := $(RESULT_DIR)/profile_summary.csv
-PROFILE_INVOCATIONS_CSV := $(RESULT_DIR)/profile_invocations.csv
+SPIKE_RESULT_DIR := $(RESULT_DIR)/spike
+WALLY_RESULT_DIR := $(RESULT_DIR)/wally
 
-DEBUG_MAILBOX_FILE := $(RESULT_DIR)/debug_mailbox.txt
+SPIKE_DEBUG_MAILBOX_FILE := $(SPIKE_RESULT_DIR)/debug_mailbox.txt
+SPIKE_PROFILE_EVENTS_CSV := $(SPIKE_RESULT_DIR)/profile_events.csv
+SPIKE_HISTOGRAM_FILE := $(SPIKE_RESULT_DIR)/spike_histogram.txt
+
+WALLY_PROFILE_SUMMARY_CSV := $(WALLY_RESULT_DIR)/profile_summary.csv
+WALLY_PROFILE_INVOCATIONS_CSV := $(WALLY_RESULT_DIR)/profile_invocations.csv
+WALLY_DEBUG_MAILBOX_FILE := $(WALLY_RESULT_DIR)/debug_mailbox.txt
 
 MODEL_HEADER := $(COMMON_DIR)/model_data.h
 
@@ -615,16 +621,16 @@ $(MAILBOX_TEST_ELF): $(MAILBOX_TEST_OBJS) common/link.ld
 .PHONY: run-spike
 
 run-spike: $(SPIKE_ELF)
-	@mkdir -p $(RESULT_DIR)
+	@mkdir -p $(SPIKE_RESULT_DIR)
 
 	set -o pipefail; \
 	$(SPIKE) \
 		--isa=rv64imc \
-		--dump-debug-mailbox=$(RESULT_DIR)/debug_mailbox.txt \
-		--dump-profile-mailbox=$(RESULT_DIR)/profile_events.csv \
+		--dump-debug-mailbox=$(SPIKE_DEBUG_MAILBOX_FILE) \
+		--dump-profile-mailbox=$(SPIKE_PROFILE_EVENTS_CSV) \
 		-g \
 		$(SPIKE_ELF) 2>&1 | \
-		tee $(RESULT_DIR)/spike_histogram.txt
+		tee $(SPIKE_HISTOGRAM_FILE)
 
 # ============================================================
 # Spike analysis and inference regression
@@ -637,21 +643,21 @@ run-spike: $(SPIKE_ELF)
 # ------------------------------------------------------------
 
 summarize-spike:
-	@test -f "$(RESULT_DIR)/spike_histogram.txt" || \
-		(echo "Missing Spike histogram: $(RESULT_DIR)/spike_histogram.txt"; exit 1)
+	@test -f "$(SPIKE_HISTOGRAM_FILE)" || \
+		(echo "Missing Spike histogram: $(SPIKE_HISTOGRAM_FILE)"; exit 1)
 
-	@test -f "$(RESULT_DIR)/debug_mailbox.txt" || \
-		(echo "Missing debug mailbox: $(RESULT_DIR)/debug_mailbox.txt"; exit 1)
+	@test -f "$(SPIKE_DEBUG_MAILBOX_FILE)" || \
+		(echo "Missing debug mailbox: $(SPIKE_DEBUG_MAILBOX_FILE)"; exit 1)
 
 	@test -f "$(SPIKE_DIR)/resnet18_inference.objdump" || \
 		(echo "Missing disassembly: $(SPIKE_DIR)/resnet18_inference.objdump"; exit 1)
 
 	$(PYTHON) $(SPIKE_ANALYZER) summary \
 		--name $(VARIANT) \
-		--hist $(RESULT_DIR)/spike_histogram.txt \
+		--hist $(SPIKE_HISTOGRAM_FILE) \
 		--dis $(SPIKE_DIR)/resnet18_inference.objdump \
-		--mailbox $(RESULT_DIR)/debug_mailbox.txt \
-		--summary $(RESULT_DIR)/spike_summary.txt
+		--mailbox $(SPIKE_DEBUG_MAILBOX_FILE) \
+		--summary $(SPIKE_RESULT_DIR)/spike_summary.txt
 
 
 # ------------------------------------------------------------
@@ -665,21 +671,21 @@ compare-spike:
 	@test -n "$(B)" || \
 		(echo "Usage: make compare-spike A=B0 B=X1"; exit 1)
 
-	@test -d "$(ROOT)/results/$(A)" || \
-		(echo "Missing results directory for $(A)"; exit 1)
+	@test -d "$(ROOT)/results/$(A)/spike" || \
+		(echo "Missing Spike results for $(A)"; exit 1)
 
-	@test -d "$(ROOT)/results/$(B)" || \
-		(echo "Missing results directory for $(B)"; exit 1)
+	@test -d "$(ROOT)/results/$(B)/spike" || \
+		(echo "Missing Spike results for $(B)"; exit 1)
 
 	$(PYTHON) $(SPIKE_ANALYZER) compare \
 		--a-name $(A) \
-		--a-hist $(ROOT)/results/$(A)/spike_histogram.txt \
+		--a-hist $(ROOT)/results/$(A)/spike/spike_histogram.txt \
 		--a-dis $(ROOT)/build/$(A)/spike/resnet18_inference.objdump \
-		--a-mailbox $(ROOT)/results/$(A)/debug_mailbox.txt \
+		--a-mailbox $(ROOT)/results/$(A)/spike/debug_mailbox.txt \
 		--b-name $(B) \
-		--b-hist $(ROOT)/results/$(B)/spike_histogram.txt \
+		--b-hist $(ROOT)/results/$(B)/spike/spike_histogram.txt \
 		--b-dis $(ROOT)/build/$(B)/spike/resnet18_inference.objdump \
-		--b-mailbox $(ROOT)/results/$(B)/debug_mailbox.txt \
+		--b-mailbox $(ROOT)/results/$(B)/spike/debug_mailbox.txt \
 		--comparison $(ROOT)/results/$(A)_vs_$(B)_comparison.txt
 
 
@@ -770,13 +776,13 @@ run-xqmac8-test-wally: $(XQMAC8_WALLY_ELF)
 .PHONY: run-wally
 
 run-wally: $(WALLY_ELF)
-	@mkdir -p $(RESULT_DIR)
+	@mkdir -p $(WALLY_RESULT_DIR)
 
 	set -o pipefail; \
 	$(WSIM) --sim verilator rv64imc \
 		--elf $(WALLY_ELF) \
-		--args "+PROFILE_SUMMARY=$(PROFILE_SUMMARY_CSV) +PROFILE_INVOCATIONS=$(PROFILE_INVOCATIONS_CSV) +DEBUG_MAILBOX=$(DEBUG_MAILBOX_FILE)" \
-		2>&1 | tee $(RESULT_DIR)/wally_simulation.txt
+		--args "+PROFILE_SUMMARY=$(WALLY_PROFILE_SUMMARY_CSV) +PROFILE_INVOCATIONS=$(WALLY_PROFILE_INVOCATIONS_CSV) +DEBUG_MAILBOX=$(WALLY_DEBUG_MAILBOX_FILE)" \
+		2>&1 | tee $(WALLY_RESULT_DIR)/wally_simulation.txt
 
 # ============================================================
 # Mailbox profiling test execution
