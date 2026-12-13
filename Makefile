@@ -30,6 +30,8 @@ RESULT_DIR := $(ROOT)/results/$(VARIANT)
 PROFILE_SUMMARY_CSV := $(RESULT_DIR)/profile_summary.csv
 PROFILE_INVOCATIONS_CSV := $(RESULT_DIR)/profile_invocations.csv
 
+DEBUG_MAILBOX_FILE := $(RESULT_DIR)/debug_mailbox.txt
+
 MODEL_HEADER := $(COMMON_DIR)/model_data.h
 
 # ------------------------------------------------------------
@@ -159,6 +161,29 @@ XQMAC8_WALLY_OBJS := \
 	$(XQMAC8_WALLY_DIR)/xqmac8_test.o
 
 # ============================================================
+# Mailbox Profiling Processor Test
+# ============================================================
+
+MAILBOX_TEST_DIR := $(ROOT)/build/tests/processor/profiling/wally
+
+MAILBOX_TEST_ELF := $(MAILBOX_TEST_DIR)/mailbox_test.elf
+
+MAILBOX_TEST_OBJS := \
+	$(MAILBOX_TEST_DIR)/start.o \
+	$(MAILBOX_TEST_DIR)/mailbox_test.o
+
+MAILBOX_TEST_RESULT_DIR := $(ROOT)/results/profiling/wally
+
+MAILBOX_TEST_PROFILE_SUMMARY := \
+	$(MAILBOX_TEST_RESULT_DIR)/profile_summary.csv
+
+MAILBOX_TEST_PROFILE_INVOCATIONS := \
+	$(MAILBOX_TEST_RESULT_DIR)/profile_invocations.csv
+
+MAILBOX_TEST_DEBUG_MAILBOX := \
+	$(MAILBOX_TEST_RESULT_DIR)/debug_mailbox.txt
+
+# ============================================================
 # Default targets
 # ============================================================
 
@@ -176,6 +201,8 @@ help:
 	@echo "Run:"
 	@echo "  make VARIANT=B0 run-spike"
 	@echo "  make VARIANT=B0 run-wally"
+	@echo "  make mailbox-test"
+	@echo "  make run-mailbox-test"
 	@echo
 	@echo "Other:"
 	@echo "  make model"
@@ -534,6 +561,34 @@ $(WALLY_ELF): $(WALLY_OBJS) $(TFLM_LIB) common/link.ld
 	$(READELF) -a $@ > $(WALLY_DIR)/resnet18_inference.readelf
 
 # ============================================================
+# Mailbox profiling test compilation
+# ============================================================
+
+.PHONY: mailbox-test
+
+mailbox-test: $(MAILBOX_TEST_ELF)
+
+$(MAILBOX_TEST_DIR)/start.o: common/start.S
+	@mkdir -p $(MAILBOX_TEST_DIR)
+	$(CXX) $(WALLY_FLAGS) -c -x assembler-with-cpp $< -o $@
+
+$(MAILBOX_TEST_DIR)/mailbox_test.o: \
+	tests/processor/profiling/mailbox_test.cc \
+	common/profiling.h
+
+	@mkdir -p $(MAILBOX_TEST_DIR)
+	$(CXX) $(WALLY_FLAGS) -c $< -o $@
+
+$(MAILBOX_TEST_ELF): $(MAILBOX_TEST_OBJS) common/link.ld
+	$(CXX) $(WALLY_FLAGS) \
+		$(MAILBOX_TEST_OBJS) \
+		$(LDFLAGS) \
+		-o $@
+
+	$(OBJDUMP) -d -S $@ > $(MAILBOX_TEST_DIR)/mailbox_test.objdump
+	$(READELF) -a $@ > $(MAILBOX_TEST_DIR)/mailbox_test.readelf
+
+# ============================================================
 # Spike execution
 # ============================================================
 
@@ -677,9 +732,23 @@ run-wally: $(WALLY_ELF)
 	set -o pipefail; \
 	$(WSIM) --sim verilator rv64imc \
 		--elf $(WALLY_ELF) \
-		--args "+PROFILE_SUMMARY=$(PROFILE_SUMMARY_CSV) +PROFILE_INVOCATIONS=$(PROFILE_INVOCATIONS_CSV)" \
+		--args "+PROFILE_SUMMARY=$(PROFILE_SUMMARY_CSV) +PROFILE_INVOCATIONS=$(PROFILE_INVOCATIONS_CSV) +DEBUG_MAILBOX=$(DEBUG_MAILBOX_FILE)" \
 		2>&1 | tee $(RESULT_DIR)/wally_simulation.txt
 
+# ============================================================
+# Mailbox profiling test execution
+# ============================================================
+
+.PHONY: run-mailbox-test
+
+run-mailbox-test: $(MAILBOX_TEST_ELF)
+	@mkdir -p $(MAILBOX_TEST_RESULT_DIR)
+
+	set -o pipefail; \
+	$(WSIM) --sim verilator rv64imc \
+		--elf $(MAILBOX_TEST_ELF) \
+		--args "+PROFILE_SUMMARY=$(MAILBOX_TEST_PROFILE_SUMMARY) +PROFILE_INVOCATIONS=$(MAILBOX_TEST_PROFILE_INVOCATIONS) +DEBUG_MAILBOX=$(MAILBOX_TEST_DEBUG_MAILBOX)" \
+		2>&1 | tee $(MAILBOX_TEST_RESULT_DIR)/simulation.txt
 
 # ============================================================
 # Build all variants
