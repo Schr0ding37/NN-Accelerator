@@ -46,7 +46,9 @@ READELF := $(RISCV_PREFIX)readelf
 
 SPIKE ?= $(HOME)/riscv/riscv-isa-sim/build/spike
 
-WSIM ?= $(ROOT)/third_party/cvw/bin/wsim
+CVW_DIR := $(ROOT)/third_party/cvw
+
+WSIM ?= $(CVW_DIR)/bin/wsim
 
 PYTHON ?= python3
 JOBS ?= 16
@@ -191,30 +193,43 @@ MAILBOX_TEST_DEBUG_MAILBOX := \
 help:
 	@echo "NN Accelerator Build System"
 	@echo
-	@echo "Build:"
+	@echo "Build Inference:"
 	@echo "  make VARIANT=B0 spike"
 	@echo "  make VARIANT=B0 wally"
 	@echo "  make VARIANT=B0 all"
 	@echo "  make all-spike"
 	@echo "  make all-wally"
 	@echo
-	@echo "Run:"
+	@echo "Run Inference:"
 	@echo "  make VARIANT=B0 run-spike"
 	@echo "  make VARIANT=B0 run-wally"
+	@echo
+	@echo "Xqmac8 Processor Regression:"
+	@echo "  make xqmac8-test-spike"
+	@echo "  make xqmac8-test-wally"
+	@echo "  make run-xqmac8-test-spike"
+	@echo "  make run-xqmac8-test-wally"
+	@echo "  Source: tests/processor/xqmac8/xqmac8_test.cc"
+	@echo
+	@echo "Profiling Tests:"
 	@echo "  make mailbox-test"
 	@echo "  make run-mailbox-test"
-	@echo
-	@echo "Other:"
-	@echo "  make model"
-	@echo "  make clean"
-	@echo "  make VARIANT=B0 summarize-spike"
-	@echo "  make compare-spike A=B0 B=X1"
-	@echo "  make regression-spike A=B0 B=X1"
 	@echo
 	@echo "RTL Unit Tests:"
 	@echo "  make rtl-test-xqmac8"
 	@echo "  make rtl-test-regfile"
+	@echo "  make rtl-test-controller"
+	@echo "  make rtl-test-datapath"
 	@echo "  make rtl-test"
+	@echo
+	@echo "Analysis:"
+	@echo "  make VARIANT=B0 summarize-spike"
+	@echo "  make compare-spike A=B0 B=X1"
+	@echo "  make regression-spike A=B0 B=X1"
+	@echo
+	@echo "Other:"
+	@echo "  make model"
+	@echo "  make clean"
 
 .PHONY: all spike wally
 all: spike wally
@@ -332,9 +347,9 @@ $(SPIKE_ELF): $(SPIKE_OBJS) $(TFLM_LIB) common/link.ld
 # Xqmac8 standalone test compilation
 # ============================================================
 
-.PHONY: xqmac8-test
+.PHONY: xqmac8-test-spike
 
-xqmac8-test: $(XQMAC8_SPIKE_ELF)
+xqmac8-test-spike: $(XQMAC8_SPIKE_ELF)
 
 
 $(XQMAC8_SPIKE_DIR)/start.o: common/start.S
@@ -517,9 +532,9 @@ rtl-test: rtl-test-xqmac8 rtl-test-regfile rtl-test-controller rtl-test-datapath
 # Xqmac8 Wally test compilation
 # ============================================================
 
-.PHONY: xqmac8-wally-test
+.PHONY: xqmac8-test-wally
 
-xqmac8-wally-test: $(XQMAC8_WALLY_ELF)
+xqmac8-test-wally: $(XQMAC8_WALLY_ELF)
 
 $(XQMAC8_WALLY_DIR)/start.o: common/start.S
 	@mkdir -p $(XQMAC8_WALLY_DIR)
@@ -697,28 +712,51 @@ regression-spike:
 
 
 # ============================================================
-# Xqmac8 standalone test execution
+# Xqmac8 Processor Test Execution
 # ============================================================
 
-.PHONY: run-xqmac8-test
+.PHONY: run-xqmac8-test-spike run-xqmac8--test-wally
 
-run-xqmac8-test: $(XQMAC8_SPIKE_ELF)
-	@set -e; \
-	echo "Running Xqmac8 regression test..."; \
-	$(SPIKE) --isa=rv64imc $(XQMAC8_SPIKE_ELF); \
-	echo "========================================"; \
-	echo "XQMAC8 TEST: PASS"; \
-	echo "========================================"
-	
-# ============================================================
-# Xqmac8 Wally test execution
-# ============================================================
+# ------------------------------------------------------------
+# Spike
+# ------------------------------------------------------------
 
-.PHONY: run-xqmac8-wally-test
+run-xqmac8-test-spike: $(XQMAC8_SPIKE_ELF)
+	@set -euo pipefail; \
+	echo; \
+	echo "============================================================"; \
+	echo "XQMAC8 SPIKE PROCESSOR TEST"; \
+	echo "Spike : $(SPIKE)"; \
+	echo "ELF   : $(abspath $(XQMAC8_SPIKE_ELF))"; \
+	echo "============================================================"; \
+	echo; \
+	$(SPIKE) --isa=rv64imc "$(XQMAC8_SPIKE_ELF)"; \
+	echo; \
+	echo "============================================================"; \
+	echo "XQMAC8 SPIKE TEST: PASS"; \
+	echo "============================================================"
 
-run-xqmac8-wally-test: $(XQMAC8_WALLY_ELF)
-	$(WSIM) --sim verilator rv64imc --elf $(XQMAC8_WALLY_ELF)
+# ------------------------------------------------------------
+# CV-Wally
+# ------------------------------------------------------------
 
+run-xqmac8-test-wally: $(XQMAC8_WALLY_ELF)
+	@set -euo pipefail; \
+	echo; \
+	echo "============================================================"; \
+	echo "XQMAC8 CV-WALLY PROCESSOR TEST"; \
+	echo "CV-Wally root : $(CVW_DIR)"; \
+	echo "wsim          : $(abspath $(WSIM))"; \
+	echo "ELF           : $(abspath $(XQMAC8_WALLY_ELF))"; \
+	echo "============================================================"; \
+	echo; \
+	WALLY="$(CVW_DIR)" "$(WSIM)" \
+		--sim verilator rv64imc \
+		--elf "$(XQMAC8_WALLY_ELF)"; \
+	echo; \
+	echo "============================================================"; \
+	echo "XQMAC8 WALLY TEST: PASS"; \
+	echo "============================================================"
 
 # ============================================================
 # Wally execution
