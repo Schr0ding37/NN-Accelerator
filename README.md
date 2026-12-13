@@ -171,7 +171,7 @@ make check-deps \
 
 ### 1.6 Set Up the Python Environment
 
-The project uses Python for TFLite model conversion.
+The project uses Python for TFLite model conversion and profiling result analysis. All required Python packages are listed in `requirements-model.txt` and installed in the project virtual environment.
 
 Create the project virtual environment and install the required Python packages:
 
@@ -412,7 +412,10 @@ This analyzes the existing Spike histogram, debug mailbox, and disassembly infor
 The summary is written to:
 
 ```text
-results/B0/spike_summary.txt
+results/B0/spike/
+├── spike_summary.txt
+├── profile_invocations.csv
+└── profile_summary.csv
 ```
 
 ### 5.2 Compare Two Existing Spike Results
