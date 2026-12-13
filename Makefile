@@ -50,7 +50,6 @@ CVW_DIR := $(ROOT)/third_party/cvw
 
 WSIM ?= $(CVW_DIR)/bin/wsim
 
-PYTHON ?= python3
 JOBS ?= 16
 
 VERILATOR ?= verilator
@@ -227,6 +226,12 @@ help:
 	@echo "  make compare-spike A=B0 B=X1"
 	@echo "  make regression-spike A=B0 B=X1"
 	@echo
+	@echo "Environment:"
+	@echo "  make venv"
+	@echo "  make check-deps"
+	@echo "  make check"
+	@echo "  make prepare"
+	@echo
 	@echo "Other:"
 	@echo "  make model"
 	@echo "  make clean"
@@ -243,7 +248,7 @@ wally: $(WALLY_ELF)
 
 .PHONY: model
 
-model: $(MODEL_HEADER)
+model: check-python $(MODEL_HEADER)
 
 $(MODEL_HEADER): \
 	$(MODEL_DIR)/resnet18_int8_channelwise.tflite \
@@ -715,7 +720,7 @@ regression-spike:
 # Xqmac8 Processor Test Execution
 # ============================================================
 
-.PHONY: run-xqmac8-test-spike run-xqmac8--test-wally
+.PHONY: run-xqmac8-test-spike run-xqmac8-test-wally
 
 # ------------------------------------------------------------
 # Spike
@@ -826,3 +831,9 @@ clean:
 
 	@echo "Build artifacts removed."
 	@echo "Downloaded TFLM dependencies were preserved."
+
+# ============================================================
+# Development Environment
+# ============================================================
+
+include $(ROOT)/mk/environment.mk

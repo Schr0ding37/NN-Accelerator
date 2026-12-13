@@ -1,0 +1,5 @@
+# Python dependencies for TFLite model conversion
+
+tensorflow-cpu==2.16.2
+numpy==1.26.4
+flatbuffers==24.3.25

@@ -18,12 +18,17 @@
 *.vcd
 *.fst
 
-# Python
+# Python virtual environment
+.venv/
+
+# Python cache
 __pycache__/
-*.pyc
-.pytest_cache/
+*.py[cod]
 
 # Editor and OS
 *~
 *.swp
 .DS_Store
+
+# TFLM generated libraries
+third_party/tflite-micro/gen/
