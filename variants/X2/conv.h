@@ -71,6 +71,27 @@ static inline uint64_t xqmac8_load_u64(const int8_t* ptr) {
   return value;
 }
 
+static inline int32_t xrequant(
+    int32_t x,
+    int32_t quantized_multiplier,
+    int32_t shift) {
+
+
+  int64_t result;
+
+
+  asm volatile (
+      ".insn r4 0x0B, 0, 1, %0, %1, %2, %3"
+      : "=&r"(result)
+      : "r"(static_cast<int64_t>(x)),
+        "r"(static_cast<int64_t>(quantized_multiplier)),
+        "r"(static_cast<int64_t>(shift))
+  );
+
+
+  return static_cast<int32_t>(result);
+}
+
 
 
 
@@ -242,8 +263,12 @@ inline void ConvPerChannel(
           if (bias_data) {
             acc += bias_data[out_channel];
           }
-          acc = MultiplyByQuantizedMultiplier(
+          // acc = MultiplyByQuantizedMultiplier(
+          //     acc, output_multiplier[out_channel], output_shift[out_channel]);
+          
+          acc = xrequant(
               acc, output_multiplier[out_channel], output_shift[out_channel]);
+
           acc += output_offset;
           acc = std::max(acc, output_activation_min);
           acc = std::min(acc, output_activation_max);

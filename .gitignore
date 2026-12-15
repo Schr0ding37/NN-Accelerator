@@ -32,3 +32,6 @@ __pycache__/
 
 # TFLM generated libraries
 third_party/tflite-micro/gen/
+
+/**/wally_simulation.txt
+results/profiling/
