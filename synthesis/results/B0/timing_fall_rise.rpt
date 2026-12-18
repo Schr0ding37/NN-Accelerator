@@ -1,0 +1,55 @@
+ 
+****************************************
+Report : timing
+        -path full
+        -delay max
+        -nets
+        -max_paths 1
+        -transition_time
+        -capacitance
+Design : wallypipelinedcorewrapper
+Version: R-2020.09-SP5
+Date   : Fri Dec 18 16:20:39 2026
+****************************************
+
+ # A fanout number of 1000 was used for high fanout net computations.
+
+Operating Conditions: tt1p05v25c   Library: saed32rvt_tt1p05v25c
+Wire Load Model Mode: enclosed
+
+  Startpoint: clk (clock source 'clk')
+  Endpoint: HCLK (output port clocked by clk)
+  Path Group: clk
+  Path Type: max
+
+  Des/Clust/Port     Wire Load Model       Library
+  ------------------------------------------------
+  wallypipelinedcorewrapper
+                     140000                saed32rvt_tt1p05v25c
+
+  Point                                       Fanout       Cap     Trans      Incr       Path
+  ----------------------------------------------------------------------------------------------
+  clock clk (fall edge)                                                       5.00       5.00
+  clk (in)                                                          0.00      0.00 #     5.00 f
+  clk (net)                                  3626     1001029.88              0.00       5.00 f
+  dut/clk (wallypipelinedcore__469949)                                        0.00 #     5.00 f
+  dut/clk (net)                                       1001029.88              0.00       5.00 f
+  dut/U38/Y (NBUFFX2_RVT)                                           0.01      1.27 #     6.27 f
+  dut/HCLK (net)                                1         0.00                0.00       6.27 f
+  dut/HCLK (wallypipelinedcore__469949)                                       0.00       6.27 f
+  HCLK (net)                                              0.00                0.00       6.27 f
+  HCLK (out)                                                        0.01      0.00       6.28 f
+  data arrival time                                                                      6.28
+
+  clock clk (rise edge)                                                      10.00      10.00
+  clock network delay (ideal)                                                 0.00      10.00
+  output external delay                                                       0.00      10.00
+  data required time                                                                    10.00
+  ----------------------------------------------------------------------------------------------
+  data required time                                                                    10.00
+  data arrival time                                                                     -6.28
+  ----------------------------------------------------------------------------------------------
+  slack (MET)                                                                            3.72
+
+
+1

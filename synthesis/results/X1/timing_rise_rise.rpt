@@ -1,0 +1,166 @@
+ 
+****************************************
+Report : timing
+        -path full
+        -delay max
+        -nets
+        -max_paths 1
+        -transition_time
+        -capacitance
+Design : wallypipelinedcorewrapper
+Version: R-2020.09-SP5
+Date   : Fri Dec 18 16:24:05 2026
+****************************************
+
+ # A fanout number of 1000 was used for high fanout net computations.
+
+Operating Conditions: tt1p05v25c   Library: saed32rvt_tt1p05v25c
+Wire Load Model Mode: enclosed
+
+  Startpoint: dut/ieu/c/Rs2EReg/q_reg[4]
+              (rising edge-triggered flip-flop clocked by clk)
+  Endpoint: dut/mdu.mdu/mul/PP1Reg/q_reg[109]
+            (rising edge-triggered flip-flop clocked by clk)
+  Path Group: clk
+  Path Type: max
+
+  Des/Clust/Port     Wire Load Model       Library
+  ------------------------------------------------
+  wallypipelinedcorewrapper
+                     140000                saed32rvt_tt1p05v25c
+  ieu__295949        70000                 saed32rvt_tt1p05v25c
+  datapath__295949   70000                 saed32rvt_tt1p05v25c
+  wallypipelinedcore__295949
+                     140000                saed32rvt_tt1p05v25c
+  mdu__295949        70000                 saed32rvt_tt1p05v25c
+
+  Point                                       Fanout       Cap     Trans      Incr       Path
+  ----------------------------------------------------------------------------------------------
+  clock clk (rise edge)                                                       0.00       0.00
+  clock network delay (ideal)                                                 0.00       0.00
+  dut/ieu/c/Rs2EReg/q_reg[4]/CLK (DFFX1_RVT)                        0.00      0.00 #     0.00 r
+  dut/ieu/c/Rs2EReg/q_reg[4]/Q (DFFX1_RVT)                          0.03      0.09       0.09 r
+  dut/ieu/c/n17 (net)                           5         2.85                0.00       0.09 r
+  dut/ieu/U31/Y (AOI22X1_RVT)                                       0.01      0.21       0.30 f
+  dut/ieu/n335 (net)                            1         0.56                0.00       0.30 f
+  dut/ieu/U30/Y (OA221X1_RVT)                                       0.02      0.14       0.44 f
+  dut/ieu/n339 (net)                            1         0.60                0.00       0.44 f
+  dut/ieu/U16/Y (NAND4X0_RVT)                                       0.03      0.14       0.58 r
+  dut/ieu/n419 (net)                            2         1.17                0.00       0.58 r
+  dut/ieu/U22/Y (NOR2X0_RVT)                                        0.02      0.18       0.76 f
+  dut/ieu/ForwardBE[1] (net)                    3         1.81                0.00       0.76 f
+  dut/ieu/dp/ForwardBE[1] (datapath__295949)                                  0.00       0.76 f
+  dut/ieu/dp/ForwardBE[1] (net)                           1.81                0.00       0.76 f
+  dut/ieu/dp/U1117/Y (INVX0_RVT)                                    0.01      0.15       0.91 r
+  dut/ieu/dp/n771 (net)                         1         0.62                0.00       0.91 r
+  dut/ieu/dp/U6/Y (AND2X4_RVT)                                      0.03      0.17       1.08 r
+  dut/ieu/dp/n776 (net)                        16         9.16                0.00       1.08 r
+  dut/ieu/dp/U1140/Y (AOI222X1_RVT)                                 0.02      0.43       1.51 f
+  dut/ieu/dp/n2937 (net)                        2         1.36                0.00       1.51 f
+  dut/ieu/dp/U226/Y (IBUFFX16_RVT)                                  0.04      0.23       1.74 r
+  dut/ieu/dp/DP_OP_114J2_123_7260/n1902 (net)
+                                               79        79.55                0.00       1.74 r
+  dut/ieu/dp/ForwardedSrcBE[44] (datapath__295949)                            0.00       1.74 r
+  dut/ieu/ForwardedSrcBE[44] (net)                       79.55                0.00       1.74 r
+  dut/ieu/ForwardedSrcBE[44] (ieu__295949)                                    0.00       1.74 r
+  dut/ForwardedSrcBE[44] (net)                           79.55                0.00       1.74 r
+  dut/mdu.mdu/ForwardedSrcBE[44] (mdu__295949)                                0.00       1.74 r
+  dut/mdu.mdu/ForwardedSrcBE[44] (net)                   79.55                0.00       1.74 r
+  dut/mdu.mdu/U3955/Y (XNOR2X1_RVT)                                 0.02      2.05       3.79 r
+  dut/mdu.mdu/n2364 (net)                       1         0.70                0.00       3.79 r
+  dut/mdu.mdu/U4325/Y (NOR2X4_RVT)                                  0.06      0.22       4.01 f
+  dut/mdu.mdu/n7045 (net)                      63        35.51                0.00       4.01 f
+  dut/mdu.mdu/U8038/Y (NAND2X0_RVT)                                 0.03      0.86       4.87 r
+  dut/mdu.mdu/n7040 (net)                       1         0.48                0.00       4.87 r
+  dut/mdu.mdu/U3957/Y (OA21X1_RVT)                                  0.02      0.13       5.00 r
+  dut/mdu.mdu/n761 (net)                        1         1.00                0.00       5.00 r
+  dut/mdu.mdu/U3956/Y (XOR2X1_RVT)                                  0.02      0.22       5.22 r
+  dut/mdu.mdu/n7314 (net)                       1         1.01                0.00       5.22 r
+  dut/mdu.mdu/U8138/C1 (HADDX1_RVT)                                 0.02      0.22       5.45 r
+  dut/mdu.mdu/n7308 (net)                       1         1.01                0.00       5.45 r
+  dut/mdu.mdu/U35/C1 (HADDX2_RVT)                                   0.02      0.23       5.67 r
+  dut/mdu.mdu/n7307 (net)                       2         1.62                0.00       5.67 r
+  dut/mdu.mdu/U8040/Y (AND2X1_RVT)                                  0.02      0.16       5.84 r
+  dut/mdu.mdu/n7303 (net)                       2         1.65                0.00       5.84 r
+  dut/mdu.mdu/U8041/Y (AO22X1_RVT)                                  0.02      0.16       6.00 r
+  dut/mdu.mdu/n7233 (net)                       2         1.65                0.00       6.00 r
+  dut/mdu.mdu/U8043/Y (AO22X1_RVT)                                  0.02      0.16       6.16 r
+  dut/mdu.mdu/n7168 (net)                       1         1.48                0.00       6.16 r
+  dut/mdu.mdu/U8090/S (FADDX1_RVT)                                  0.03      0.36       6.52 f
+  dut/mdu.mdu/n7271 (net)                       3         2.07                0.00       6.52 f
+  dut/mdu.mdu/U3812/Y (NAND2X0_RVT)                                 0.02      0.14       6.66 r
+  dut/mdu.mdu/n707 (net)                        1         0.57                0.00       6.66 r
+  dut/mdu.mdu/U3814/Y (NAND3X0_RVT)                                 0.06      0.15       6.81 f
+  dut/mdu.mdu/n7278 (net)                       1         1.94                0.00       6.81 f
+  dut/mdu.mdu/U8129/CO (FADDX1_RVT)                                 0.03      0.42       7.23 f
+  dut/mdu.mdu/n7291 (net)                       1         1.95                0.00       7.23 f
+  dut/mdu.mdu/U8132/CO (FADDX1_RVT)                                 0.03      0.42       7.64 f
+  dut/mdu.mdu/n7287 (net)                       1         1.94                0.00       7.64 f
+  dut/mdu.mdu/U8131/CO (FADDX1_RVT)                                 0.03      0.41       8.05 f
+  dut/mdu.mdu/n7283 (net)                       3         1.95                0.00       8.05 f
+  dut/mdu.mdu/U3808/Y (NAND2X0_RVT)                                 0.02      0.14       8.19 r
+  dut/mdu.mdu/n704 (net)                        1         0.57                0.00       8.19 r
+  dut/mdu.mdu/U3810/Y (NAND3X0_RVT)                                 0.06      0.15       8.34 f
+  dut/mdu.mdu/n7217 (net)                       1         1.94                0.00       8.34 f
+  dut/mdu.mdu/U8109/S (FADDX1_RVT)                                  0.03      0.45       8.79 r
+  dut/mdu.mdu/n9308 (net)                       2         1.18                0.00       8.79 r
+  dut/mdu.mdu/U8130/Y (NOR2X0_RVT)                                  0.02      0.18       8.97 f
+  dut/mdu.mdu/n9748 (net)                       3         1.77                0.00       8.97 f
+  dut/mdu.mdu/U8166/Y (NOR2X0_RVT)                                  0.01      0.19       9.16 r
+  dut/mdu.mdu/n9726 (net)                       2         1.08                0.00       9.16 r
+  dut/mdu.mdu/U8167/Y (NAND2X0_RVT)                                 0.03      0.13       9.29 f
+  dut/mdu.mdu/n9316 (net)                       2         1.14                0.00       9.29 f
+  dut/mdu.mdu/U8284/Y (NOR2X0_RVT)                                  0.01      0.18       9.47 r
+  dut/mdu.mdu/n9318 (net)                       2         1.07                0.00       9.47 r
+  dut/mdu.mdu/U149/Y (AOI21X1_RVT)                                  0.02      0.16       9.63 f
+  dut/mdu.mdu/n9697 (net)                       2         1.05                0.00       9.63 f
+  dut/mdu.mdu/U4059/Y (OAI21X1_RVT)                                 0.02      0.17       9.81 r
+  dut/mdu.mdu/n9695 (net)                       1         0.57                0.00       9.81 r
+  dut/mdu.mdu/U8994/Y (AO22X1_RVT)                                  0.03      0.15       9.95 r
+  dut/mdu.mdu/n9690 (net)                       2         1.81                0.00       9.95 r
+  dut/mdu.mdu/U8996/Y (AO22X1_RVT)                                  0.02      0.16      10.11 r
+  dut/mdu.mdu/n9685 (net)                       2         1.53                0.00      10.11 r
+  dut/mdu.mdu/U8998/Y (AO22X1_RVT)                                  0.02      0.16      10.28 r
+  dut/mdu.mdu/n9681 (net)                       2         1.53                0.00      10.28 r
+  dut/mdu.mdu/U9000/Y (AO22X1_RVT)                                  0.03      0.16      10.44 r
+  dut/mdu.mdu/n9677 (net)                       2         1.81                0.00      10.44 r
+  dut/mdu.mdu/U9002/Y (AO22X1_RVT)                                  0.02      0.16      10.60 r
+  dut/mdu.mdu/n9672 (net)                       2         1.15                0.00      10.60 r
+  dut/mdu.mdu/U9004/Y (AO22X1_RVT)                                  0.02      0.16      10.76 r
+  dut/mdu.mdu/n9668 (net)                       2         1.14                0.00      10.76 r
+  dut/mdu.mdu/U871/Y (AO22X1_RVT)                                   0.02      0.16      10.92 r
+  dut/mdu.mdu/n9663 (net)                       1         0.51                0.00      10.92 r
+  dut/mdu.mdu/U866/Y (AO21X1_RVT)                                   0.02      0.14      11.06 r
+  dut/mdu.mdu/n9654 (net)                       2         1.16                0.00      11.06 r
+  dut/mdu.mdu/U870/Y (AO21X1_RVT)                                   0.02      0.16      11.22 r
+  dut/mdu.mdu/n9645 (net)                       1         0.51                0.00      11.22 r
+  dut/mdu.mdu/U883/Y (AO21X1_RVT)                                   0.03      0.15      11.36 r
+  dut/mdu.mdu/n9627 (net)                       4         2.92                0.00      11.36 r
+  dut/mdu.mdu/U45/Y (AO21X1_RVT)                                    0.03      0.20      11.56 r
+  dut/mdu.mdu/n9500 (net)                       5         2.81                0.00      11.56 r
+  dut/mdu.mdu/U4489/Y (AO21X1_RVT)                                  0.03      0.21      11.77 r
+  dut/mdu.mdu/n9480 (net)                       5         3.38                0.00      11.77 r
+  dut/mdu.mdu/U4495/Y (AO21X1_RVT)                                  0.03      0.20      11.97 r
+  dut/mdu.mdu/n1201 (net)                       3         2.36                0.00      11.97 r
+  dut/mdu.mdu/U4733/Y (AO21X1_RVT)                                  0.02      0.18      12.15 r
+  dut/mdu.mdu/n9463 (net)                       1         1.00                0.00      12.15 r
+  dut/mdu.mdu/U4146/Y (XOR2X1_RVT)                                  0.02      0.25      12.39 f
+  dut/mdu.mdu/n848 (net)                        1         0.58                0.00      12.39 f
+  dut/mdu.mdu/U4145/Y (OAI22X1_RVT)                                 0.01      0.16      12.55 r
+  dut/mdu.mdu/mul/n420 (net)                    1         0.56                0.00      12.55 r
+  dut/mdu.mdu/mul/PP1Reg/q_reg[109]/D (DFFX2_RVT)                   0.01      0.10      12.65 r
+  data arrival time                                                                     12.65
+
+  clock clk (rise edge)                                                      10.00      10.00
+  clock network delay (ideal)                                                 0.00      10.00
+  dut/mdu.mdu/mul/PP1Reg/q_reg[109]/CLK (DFFX2_RVT)                           0.00      10.00 r
+  library setup time                                                         -0.02       9.98
+  data required time                                                                     9.98
+  ----------------------------------------------------------------------------------------------
+  data required time                                                                     9.98
+  data arrival time                                                                    -12.65
+  ----------------------------------------------------------------------------------------------
+  slack (VIOLATED)                                                                      -2.68
+
+
+1

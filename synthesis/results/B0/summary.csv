@@ -1,0 +1,2 @@
+variant,commit,clock_period_ns,area,worst_slack_ns,minimum_period_ns,fmax_mhz
+B0,17fdb7ec8c6076863bd8e3bc00e0adc6367b05cf,10.0,91909.907328,-1.81487,11.81487,84.6391030964

@@ -1,0 +1,77 @@
+ 
+****************************************
+Report : timing
+        -path full
+        -delay max
+        -nets
+        -max_paths 1
+        -transition_time
+        -capacitance
+Design : wallypipelinedcorewrapper
+Version: R-2020.09-SP5
+Date   : Fri Dec 18 16:24:05 2026
+****************************************
+
+ # A fanout number of 1000 was used for high fanout net computations.
+
+Operating Conditions: tt1p05v25c   Library: saed32rvt_tt1p05v25c
+Wire Load Model Mode: enclosed
+
+  Startpoint: dut/ieu/c/controlregW/q_reg[3]
+              (rising edge-triggered flip-flop clocked by clk)
+  Endpoint: dut/ieu/dp/regf/rf_reg[31][20]
+            (falling edge-triggered flip-flop clocked by clk)
+  Path Group: clk
+  Path Type: max
+
+  Des/Clust/Port     Wire Load Model       Library
+  ------------------------------------------------
+  wallypipelinedcorewrapper
+                     140000                saed32rvt_tt1p05v25c
+  ieu__295949        70000                 saed32rvt_tt1p05v25c
+  datapath__295949   70000                 saed32rvt_tt1p05v25c
+  regfile_64_0_0     35000                 saed32rvt_tt1p05v25c
+
+  Point                                       Fanout       Cap     Trans      Incr       Path
+  ----------------------------------------------------------------------------------------------
+  clock clk (rise edge)                                                       0.00       0.00
+  clock network delay (ideal)                                                 0.00       0.00
+  dut/ieu/c/controlregW/q_reg[3]/CLK (DFFX1_RVT)                    0.00      0.00 #     0.00 r
+  dut/ieu/c/controlregW/q_reg[3]/Q (DFFX1_RVT)                      0.02      0.09       0.09 f
+  dut/ieu/ResultSrcW[2] (net)                   3         1.68                0.00       0.09 f
+  dut/ieu/dp/ResultSrcW[2] (datapath__295949)                                 0.00       0.09 f
+  dut/ieu/dp/ResultSrcW[2] (net)                          1.68                0.00       0.09 f
+  dut/ieu/dp/U1111/Y (INVX0_RVT)                                    0.02      0.16       0.25 r
+  dut/ieu/dp/n767 (net)                         2         1.14                0.00       0.25 r
+  dut/ieu/dp/U1112/Y (AND2X1_RVT)                                   0.02      0.15       0.40 r
+  dut/ieu/dp/n768 (net)                         3         1.84                0.00       0.40 r
+  dut/ieu/dp/U1114/Y (INVX0_RVT)                                    0.02      0.16       0.56 f
+  dut/ieu/dp/n769 (net)                         2         1.32                0.00       0.56 f
+  dut/ieu/dp/U198/Y (NOR2X0_RVT)                                    0.04      0.19       0.75 r
+  dut/ieu/dp/n775 (net)                        10         6.06                0.00       0.75 r
+  dut/ieu/dp/U1167/Y (NBUFFX2_RVT)                                  0.03      0.29       1.04 r
+  dut/ieu/dp/n937 (net)                        15         9.38                0.00       1.04 r
+  dut/ieu/dp/U1168/Y (AO222X1_RVT)                                  0.03      0.43       1.47 r
+  dut/ieu/dp/ResultW[20] (net)                  3         1.65                0.00       1.47 r
+  dut/ieu/dp/U810/Y (NBUFFX2_RVT)                                   0.06      0.20       1.67 r
+  dut/ieu/dp/n501 (net)                        32        18.64                0.00       1.67 r
+  dut/ieu/dp/regf/wd3[20] (regfile_64_0_0)                                    0.00       1.67 r
+  dut/ieu/dp/regf/wd3[20] (net)                          18.64                0.00       1.67 r
+  dut/ieu/dp/regf/U4388/Y (AO22X1_RVT)                              0.02      0.73       2.40 r
+  dut/ieu/dp/regf/n6064 (net)                   1         0.56                0.00       2.40 r
+  dut/ieu/dp/regf/rf_reg[31][20]/D (DFFNX1_RVT)                     0.02      0.01       2.41 r
+  data arrival time                                                                      2.41
+
+  clock clk (fall edge)                                                       5.00       5.00
+  clock network delay (ideal)                                                 0.00       5.00
+  dut/ieu/dp/regf/rf_reg[31][20]/CLK (DFFNX1_RVT)                             0.00       5.00 f
+  library setup time                                                         -0.02       4.98
+  data required time                                                                     4.98
+  ----------------------------------------------------------------------------------------------
+  data required time                                                                     4.98
+  data arrival time                                                                     -2.41
+  ----------------------------------------------------------------------------------------------
+  slack (MET)                                                                            2.57
+
+
+1

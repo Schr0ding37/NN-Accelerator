@@ -1,0 +1,6 @@
+Launch Capture Slack(ns) RequiredPeriod(ns)
+rise rise -1.81487 11.81487
+fall fall 9.82972 0.17028
+rise fall 3.36604 3.26792
+fall rise 3.72459 2.55082
+Fmax_MHz 84.6391030964
